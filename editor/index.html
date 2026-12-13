@@ -576,7 +576,7 @@ function drawText(x){
   if(an.blur>0&&'filter' in ox)ox.filter=`blur(${an.blur*K}px)`;
   const al=x.al||'center';const ax=al==='left'?-tw/2:al==='right'?tw/2:0;ox.textAlign=al;
   if(x.bgc){const pd=fs*.32;ox.save();ox.globalAlpha*=(x.bga??80)/100;ox.fillStyle=x.bgc;rr(-tw/2-pd,-bh/2-pd*.55,tw+pd*2,bh+pd*1.1,fs*(x.bgr??20)/100);ox.fill();ox.restore()}
-  const lines=txt.split('\n');const words=x.kar?x.text.split(/\s+/).filter(Boolean).length:0;const kp=x.kar?Math.floor(clamp(lt/d,0,1)*words+.0001):0;let wi=0;
+  const lines=txt.split('\n');const words=x.kar?x.text.split(/\s+/).filter(Boolean).length:0;const kp=x.kar?(x.wt&&x.wt.length===words?x.wt.filter(w=>w<=lt+.02).length:Math.floor(clamp(lt/d,0,1)*words+.0001)):0;let wi=0;
   lines.forEach((l,i)=>{const yy=-bh/2+lh*(i+.5);
     const paint=(dx)=>{if(x.glow){ox.save();ox.shadowColor=x.glow;ox.shadowBlur=fs*(x.gli??50)/100;ox.fillStyle=x.glow;for(let g=0;g<2;g++)ox.fillText(l,ax+dx,yy);ox.restore()}
       if(x.shd){ox.save();ox.shadowColor=x.shc||'#000';ox.shadowBlur=fs*(x.shb??18)/100;ox.shadowOffsetX=fs*(x.sho??4)/100;ox.shadowOffsetY=fs*(x.sho??4)/100;ox.fillStyle=x.shc||'#000';if(x.stk){ox.lineJoin='round';ox.lineWidth=fs*(x.stw??10)/100;ox.strokeStyle=x.shc||'#000';ox.strokeText(l,ax+dx,yy)}ox.fillText(l,ax+dx,yy);ox.restore()}
@@ -602,7 +602,7 @@ let scrubbing=false,scrubT=0;
 function seekTo(e,lt){e._want=lt;if(e.seeking)return;if(Math.abs(e.currentTime-lt)<=.02)return;try{if(scrubbing&&e.fastSeek&&Math.abs(e.currentTime-lt)>.5)e.fastSeek(lt);else e.currentTime=lt}catch(x){e.currentTime=lt}}
 function onSeeked(e){dirty=true;if(!playing&&e._want!=null&&Math.abs(e.currentTime-e._want)>.02)seekTo(e,e._want)}
 function play(){if(!total())return;actx();if(t>=total()-.05)t=0;playing=true;t0=t;w0=performance.now();setIcon();sync()}
-function pause(){playing=false;setIcon();sync();dirty=true}
+function pause(){playing=false;if(typeof mark!=='undefined'&&mark){mark=null;commit()}setIcon();sync();dirty=true}
 function setIcon(){$('#pico').innerHTML=playing?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';$('#play').setAttribute('aria-label',playing?'Pausa':'Reproducir')}
 $('#play').onclick=()=>playing?pause():play();
 const sc=$('#sc'),inner=$('#inner');let lastSet=-1;
@@ -695,7 +695,7 @@ function ui(){
     else if(menu==='text')h=BACK()+T('text','Añadir texto','add')+T('ttpl','Plantillas de texto','tpl')+T('captions','Subtítulos','cap')+T('lyrics','Letra (karaoke)','kar')+T('font','Subir fuente','fnt')}
   else{h=BACK();
     if(sel.k==='clip'||sel.k==='ov'){h+=T('split','Dividir','spl')+T('speed','Velocidad','spd')+T('anim','Animación','ani')+T('del','Eliminar','del','red')+(M[o.src]&&M[o.src].type==='video'?T('vol','Volumen','vol')+T('extr','Extraer audio','ext')+T('voice','Voz','voz')+T('noise','Reducir ruido','nz'):'')+T('filt','Filtros','fil')+T('adj','Ajustar','adj')+(sel.k==='ov'?T('blend','Modo de fusión','bld'):'')+T('mask','Máscara','msk')+T('chroma','Croma','chr')+T('crop','Recortar','crp')+T('opac','Opacidad','opa')+T('repl','Reemplazar','rep')+T('dup','Duplicar','dup')+T('freeze','Congelar','frz')+(M[o.src]&&M[o.src].type==='video'?T('rev','Invertir','rev'):'')+T('rot','Rotar','rot')+T('mir','Espejo','mir');if(sel.k==='clip')h+=T('ml','Mover','lft')+T('mr','Mover','rgt')}
-    else if(sel.k==='text')h+=T('tedit','Editar','txt')+T('tstyle','Estilo','fnt')+T('tanim','Animación','ani')+T('tkar','Karaoke','kar')+T('split','Dividir','spl')+T('dup','Copiar','dup')+T('del','Eliminar','del','red');
+    else if(sel.k==='text')h+=T('tedit','Editar','txt')+T('tstyle','Estilo','fnt')+T('tanim','Animación','ani')+T('tkar','Karaoke','kar')+(selObj()&&selObj().cap?T('tcap','Subtítulos','txt'):'')+T('split','Dividir','spl')+T('dup','Copiar','dup')+T('del','Eliminar','del','red');
     else if(sel.k==='aud')h+=T('avol','Volumen','vol')+T('afade','Fundido','fad')+T('split','Dividir','spl')+T('beats','Ritmo','bea')+T('voice','Voz','voz')+T('noise','Reducir ruido','nz')+T('dup','Duplicar','dup')+T('del','Eliminar','del','red');
     else if(sel.k==='fx')h+=T('fxchg','Cambiar efecto','chg')+T('fxint','Ajustar','adj')+T('split','Dividir','spl')+T('dup','Duplicar','dup')+T('del','Eliminar','del','red')}
   $('#tb').innerHTML=h;$('#tb').scrollLeft=0;renderTL();dirty=true}
@@ -738,7 +738,7 @@ function act(a){const o=selObj();if(playing)pause();
   case'speed':speedSheet();break;case'anim':animSheet();break;case'vol':case'avol':volSheet();break;case'voice':voiceSheet();break;
   case'noise':o.vfx=o.vfx==='ruido'?'':'ruido';commit();toast(o.vfx?'Reducir ruido activado':'Reducir ruido desactivado');break;
   case'filt':filtSheet();break;case'adj':adjSheet();break;case'blend':blendSheet();break;case'mask':maskSheet();break;case'chroma':chromaSheet();break;case'crop':cropSheet();break;case'opac':opacSheet();break;
-  case'tedit':textSheet('Texto');break;case'tstyle':textSheet('Estilo');break;case'tanim':textSheet('Animación');break;case'tkar':textSheet('Estilo');break;
+  case'tedit':textSheet('Texto');break;case'tcap':capEdit();break;case'tstyle':textSheet('Estilo');break;case'tanim':textSheet('Animación');break;case'tkar':textSheet('Estilo');break;
   case'afade':fadeSheet();break;case'beats':beatSheet();break;
   case'fxchg':fxSheet(o);break;case'fxint':fxIntSheet();break;
   }}
@@ -862,13 +862,110 @@ function sfxSheet(){const cats=['Todos',...new Set(SFX.map(x=>x[2]))];const nq=x
   r.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{sfxC=b.dataset.sc;sfxSheet()});
   r.querySelectorAll('[data-pl]').forEach(b=>b.onclick=async()=>{actx();const buf=await sfxBuf(b.dataset.pl);if(ctx){const s2=ctx.createBufferSource();s2.buffer=buf;s2.connect(mon);s2.start()}});
   r.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{actx();const name=b.dataset.sx;const buf=await sfxBuf(name);const blob=wav(buf);const m=await newMedia(new File([blob],(SFX.find(x=>x[0]===name)||[0,name])[1]+'.wav',{type:'audio/wav'}),true);addAudItem(m);commit();closeSheet();toast('Sonido añadido')})})}
-function capSheet(lyr){sheet(lyr?'Letra (karaoke)':'Subtítulos',`<p class="note" style="margin-top:0">${lyr?'Pega la letra con sus tiempos (o carga tu TIEMPOS.txt). ':''}Formatos válidos: archivo .srt, o una línea por frase empezando por el segundo, por ejemplo:<br>0:05.2 Que me muero por tus besos<br>0:08.9 y no lo puedo evitar</p><textarea id="ctx" placeholder="0:05.2 Primera frase"></textarea><button class="wide" id="cfile">Cargar archivo .srt o .txt</button><div class="sub">Estilo</div><div class="chips">${TPL.map(([n],i)=>`<button class="ch${i===(lyr?13:12)?' on':''}" data-cs="${i}">${n}</button>`).join('')}</div><div class="chips"><button class="ch${lyr?' on':''}" id="ckar">Karaoke</button><button class="ch" id="cpos">Abajo</button></div><button class="wide pr" id="cgo">Crear subtítulos</button><p class="note">Los subtítulos automáticos por voz de CapCut se hacen en sus servidores. Aquí la alternativa es esta: me pasas el audio y yo te saco los tiempos.</p>`,r=>{
-  let st=lyr?13:12,kar=lyr,pos='Abajo';
-  r.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{st=+b.dataset.cs;r.querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x===b))});
-  const kb=r.querySelector('#ckar');kb.onclick=()=>{kar=!kar;kb.classList.toggle('on',kar)};const pb=r.querySelector('#cpos');pb.onclick=()=>{pos=pos==='Abajo'?'Centro':pos==='Centro'?'Arriba':'Abajo';pb.textContent=pos};
+function capSheet(lyr){const st0=lyr?13:12;const nCap=S.texts.filter(x=>x.cap).length;
+  sheet(lyr?'Letra (karaoke)':'Subtítulos',`<button class="wide pr" id="cauto">🎵 Mis canciones: poner la letra sola</button>${nCap?`<button class="wide" id="cedit">✏️ Editar subtítulos (${nCap})</button>`:''}
+  <div class="sub">Estilo</div><div class="chips">${TPL.map(([n],i)=>`<button class="ch${i===st0?' on':''}" data-cs="${i}">${n}</button>`).join('')}</div><div class="chips"><button class="ch${lyr?' on':''}" id="ckar">Karaoke</button><button class="ch" id="cpos">Abajo</button></div>
+  <div class="sub">O pégalos a mano</div><p class="note" style="margin-top:0">Archivo .srt, o una línea por frase empezando por el segundo, por ejemplo:<br>0:05.2 Que me muero por tus besos</p><textarea id="ctx" placeholder="0:05.2 Primera frase"></textarea><button class="wide" id="cfile">Cargar archivo .srt o .txt</button><button class="wide" id="cgo">Crear subtítulos</button>${LETRAS?'<button class="wide" id="clock" style="color:var(--mut)">🔒 Bloquear mis letras en este móvil</button>':''}`,r=>{
+  CAPO.st=st0;CAPO.kar=lyr;CAPO.pos='Abajo';
+  r.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{CAPO.st=+b.dataset.cs;r.querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x===b))});
+  const kb=r.querySelector('#ckar');kb.onclick=()=>{CAPO.kar=!CAPO.kar;kb.classList.toggle('on',CAPO.kar)};const pb=r.querySelector('#cpos');pb.onclick=()=>{CAPO.pos=CAPO.pos==='Abajo'?'Centro':CAPO.pos==='Centro'?'Arriba':'Abajo';pb.textContent=CAPO.pos};
+  r.querySelector('#cauto').onclick=()=>autoSubs();const ce=r.querySelector('#cedit');if(ce)ce.onclick=capEdit;
+  const cl=r.querySelector('#clock');if(cl)cl.onclick=()=>{LETRAS=null;kvDel('letras');toast('Letras bloqueadas: pedirá la clave otra vez');capSheet(lyr)};
   r.querySelector('#cfile').onclick=()=>{$('#fS').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)r.querySelector('#ctx').value=await f.text()};$('#fS').click()};
-  r.querySelector('#cgo').onclick=()=>{const items=parseCaps(r.querySelector('#ctx').value);if(!items.length)return toast('No he encontrado tiempos en el texto');const s=TPL[st][1];
-    for(const it of items){const x=defText();Object.assign(x,{stk:'',bgc:'',glow:'',kar:0,shd:0},s,{text:it.text,start:it.s,dur:Math.max(.3,it.e-it.s),size:64,anIn:{t:'fade',d:.15},kar:kar?1:0});x.tr.y=pos==='Abajo'?.75:pos==='Arriba'?.22:.5;S.texts.push(x)}commit();closeSheet();toast(items.length+' subtítulos creados')}})}
+  r.querySelector('#cgo').onclick=()=>{const items=parseCaps(r.querySelector('#ctx').value);if(!items.length)return toast('No he encontrado tiempos en el texto');
+    for(const it of items)S.texts.push(capItem(it.text,it.s,it.e-it.s,null,'man'));commit();closeSheet();toast(items.length+' subtítulos creados')}})}
+const CAPO={st:13,kar:true,pos:'Abajo'};
+function capItem(text,s,d,wt,kind){const x=defText();Object.assign(x,{stk:'',bgc:'',glow:'',kar:0,shd:0},TPL[CAPO.st][1],{text,start:s,dur:Math.max(.3,d),size:64,anIn:{t:'fade',d:.15},kar:CAPO.kar?1:0,cap:kind,wt:wt||null});x.tr.y=CAPO.pos==='Abajo'?.75:CAPO.pos==='Arriba'?.22:.5;return x}
+
+/* ================= tus letras: reconocer la canción y poner la letra ================= */
+/* huellas de sonido (reconocer canciones y su punto exacto) — mismo código en el editor y al generarlas */
+const FP={SR:8000,N:1024,HOP:256};
+FP.fft=function(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const p=i+k,q=p+len/2;const xr=re[q]*cr-im[q]*ci,xi=re[q]*ci+im[q]*cr;re[q]=re[p]-xr;im[q]=im[p]-xi;re[p]+=xr;im[p]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}};
+FP.peaks=function(x){const{N,HOP}=FP,F=400,nf=Math.max(0,Math.floor((x.length-N)/HOP)+1);const S=new Float32Array(nf*F);const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  const re=new Float64Array(N),im=new Float64Array(N);
+  for(let t=0;t<nf;t++){const o=t*HOP;for(let i=0;i<N;i++){re[i]=x[o+i]*win[i];im[i]=0}FP.fft(re,im);let m=0;for(let f=0;f<F;f++){const v=Math.log(1e-6+Math.hypot(re[f+4],im[f+4]));S[t*F+f]=v;m+=v}m/=F;for(let f=0;f<F;f++)S[t*F+f]-=m}
+  /* máximo local en ±12 bandas y ±6 fotogramas */
+  const A=new Float32Array(nf*F),B=new Float32Array(nf*F),RF=12,RT=6;
+  for(let t=0;t<nf;t++)for(let f=0;f<F;f++){let mx=-1e9;for(let g=Math.max(0,f-RF);g<=Math.min(F-1,f+RF);g++)mx=Math.max(mx,S[t*F+g]);A[t*F+f]=mx}
+  for(let t=0;t<nf;t++)for(let f=0;f<F;f++){let mx=-1e9;for(let u=Math.max(0,t-RT);u<=Math.min(nf-1,t+RT);u++)mx=Math.max(mx,A[u*F+f]);B[t*F+f]=mx}
+  let P=[];for(let t=0;t<nf;t++)for(let f=3;f<F;f++){const v=S[t*F+f];if(v>1&&v===B[t*F+f])P.push([t,f,v])}
+  /* como mucho 18 picos por segundo, los más fuertes */
+  const W=31,out=[];for(let s=0;s<nf;s+=W){const q=P.filter(p=>p[0]>=s&&p[0]<s+W).sort((a,b)=>b[2]-a[2]).slice(0,10);out.push(...q)}
+  out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);return out};
+FP.hashes=function(x){const P=FP.peaks(x),H=[];for(let i=0;i<P.length;i++){const[t1,f1]=P[i];let k=0;for(let j=i+1;j<P.length&&k<3;j++){const[t2,f2]=P[j];const dt=t2-t1;if(dt<1)continue;if(dt>45)break;if(Math.abs(f2-f1)>90)continue;H.push([((f1&511)<<15)|((f2&511)<<6)|(dt&63),t1]);k++}}return H};
+/* DB: Uint32 (hash<<8|canción) ordenado + Uint16 tiempo */
+FP.match=function(db,x){const{K,T}=db;let H=0;const lo=h=>{let a=0,b=K.length;while(a<b){const m=(a+b)>>1;if((K[m]>>>8)<h)a=m+1;else b=m}return a};
+  /* 4 desfases dentro del fotograma: así siempre cuadra con la huella guardada */
+  const all=[];for(const ph of[0,64,128,192]){const Hs=FP.hashes(x.subarray(ph));H+=Hs.length;const cnt=new Map();
+    for(const[h,tq]of Hs){for(let i=lo(h);i<K.length&&(K[i]>>>8)===h;i++){const key=(K[i]&255)*200000+(T[i]-tq+100000);cnt.set(key,(cnt.get(key)||0)+1)}}
+    for(const[k,v]of cnt)if(v>2)all.push({so:Math.floor(k/200000),s:v+.5*((cnt.get(k-1)||0)+(cnt.get(k+1)||0)),offset:(k%200000-100000)*FP.HOP/FP.SR-ph/FP.SR})}
+  if(!all.length)return null;all.sort((a,b)=>b.s-a.s);const best=all[0];const o2=all.find(a=>a.so!==best.so);
+  const cands=[];for(const a of all){if(a.so!==best.so||a.s<.4*best.s)continue;if(cands.every(c=>Math.abs(c.offset-a.offset)>1))cands.push(a)}
+  return{song:best.so,offset:best.offset,score:best.s,second:o2?o2.s:0,nq:H,cands:cands.slice(0,4).map(c=>+c.offset.toFixed(3))}};
+
+let FPDB=null,LETRAS=null;
+async function fpDB(){if(FPDB)return FPDB;const r=await fetch('huellas.bin');if(!r.ok)throw new Error('huellas');const b=await r.arrayBuffer();const n=new DataView(b).getUint32(4,true);FPDB={K:new Uint32Array(b,8,n),T:new Uint16Array(b.slice(8+n*4,8+n*6))};return FPDB}
+async function letras(pin){if(LETRAS)return LETRAS;const k=await kvGet('letras');if(k){try{LETRAS=JSON.parse(k);return LETRAS}catch(e){}}if(pin==null)return null;
+  const E=await (await fetch('letras.enc')).json();const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(E.salt),iterations:E.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  let pt;try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(E.iv)},key,ub(E.ct))}catch(e){return false}
+  const j=new TextDecoder().decode(pt);LETRAS=JSON.parse(j);put('kv','letras',j);return LETRAS}
+function pinDlg(cb){dlg(`<b>Clave del editor</b><p class="note">Tus letras van protegidas. Pon la clave de 4 números (solo la primera vez en este móvil).</p><form id="pf" onsubmit="return false"><input type="text" autocomplete="username" value="Clave del editor" style="display:none" readonly><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" style="text-align:center;font-size:28px;letter-spacing:12px"></form><p class="note" id="pine" style="color:#ff6b6b;min-height:1em"></p><div style="display:flex;gap:8px"><button class="wide" id="pc">Cancelar</button><button class="wide pr" id="po">Entrar</button></div>`,r=>{
+  const i=r.querySelector('#pin'),e=r.querySelector('#pine');setTimeout(()=>i.focus(),60);r.querySelector('#pc').onclick=closeDlg;
+  const go=async()=>{e.style.color='var(--mut)';e.textContent='Comprobando…';const L=await letras(i.value.trim());if(L){closeDlg();cb()}else{e.style.color='#ff6b6b';e.textContent='Clave incorrecta';i.value='';i.focus()}};
+  r.querySelector('#po').onclick=go;i.oninput=()=>{if(i.value.length===4)go()}})}
+function capSource(){const o=selObj();if(o&&(sel.k==='aud'||sel.k==='clip'))return{src:o.src,it:o};const a=S.auds.find(a=>(a.out-a.in)>4);if(a)return{src:a.src,it:a};lay();const c=clipAt(t)||S.clips[0];return c?{src:c.src,it:c}:null}
+async function pcm8k(m,from,len){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
+  const buf=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
+  from=Math.max(0,Math.min(from,buf.duration-.5));len=Math.max(.5,Math.min(len,buf.duration-from));const oc=new OfflineAudioContext(1,Math.ceil(len*8000),8000);const s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0,from,len);return(await oc.startRendering()).getChannelData(0)}
+async function recognize(cs){const m=M[cs.src];if(!m||!m.blob)return null;const from=Math.max(0,cs.it.in-1),len=Math.min(150,cs.it.out-cs.it.in+2);
+  const[x,db]=await Promise.all([pcm8k(m,from,len),fpDB()]);const r=FP.match(db,x);if(!r||r.score<12||r.score<2.5*r.second)return null;
+  r.offset-=from;r.cands=r.cands.map(o=>+(o-from).toFixed(3));return r}
+function applyLyrics(si,off,src){const song=LETRAS[si];lay();const segs=[];
+  for(const c of S.clips)if(c.src===src&&!c.rev&&!(c.curve&&CURVES[c.curve]))segs.push({a:c.in,b:c.out,t0:c.start,sp:c.speed});
+  for(const a of S.auds)if(a.src===src)segs.push({a:a.in,b:a.out,t0:a.start,sp:1});
+  S.texts=S.texts.filter(x=>x.cap!=='auto');let n=0;
+  for(const[s,e,,w]of song.l){const ms=s-off,me=e-off;for(const g of segs){if(me<=g.a||ms>=g.b)continue;const a=Math.max(ms,g.a),b=Math.min(me,g.b);if(b-a<.25)continue;
+    const ws=w.filter(([,tw])=>tw-off>=a-.15&&tw-off<b);if(!ws.length)continue;const st=g.t0+(a-g.a)/g.sp;
+    S.texts.push(capItem(ws.map(q=>q[0]).join(' '),st,(b-a)/g.sp,ws.map(([,tw])=>+Math.max(0,(tw-off-a)/g.sp).toFixed(3)),'auto'));n++}}
+  commit();return n}
+async function autoSubs(){const cs=capSource();if(!cs){toast('Añade primero el vídeo o la canción');return}
+  if(!await letras()){pinDlg(autoSubs);return}
+  dlg('<b>Escuchando la canción…</b><p class="note">Busco cuál de tus temas es y en qué segundo va. Tarda unos segundos.</p>',()=>{});
+  let r=null;try{r=await recognize(cs)}catch(e){closeDlg();toast(/huellas/.test(e&&e.message)?'Necesito internet la primera vez':'Este vídeo no tiene sonido');return}
+  if(!r){songPick(cs);return}let ci=0;const C=r.cands.length?r.cands:[r.offset];
+  const show=()=>dlg(`<b>Es «${esc(LETRAS[r.song].n)}»</b><p class="note">Tu vídeo va por el ${fmt(C[ci]+cs.it.in).replace(/^00:/,'0:')} de la canción.${C.length>1?' El estribillo se repite: si la letra no cuadra, toca «Es otra parte».':''}</p><button class="wide pr" id="ao">Poner la letra</button>${C.length>1?'<button class="wide" id="an">Es otra parte del tema</button>':''}<button class="wide" id="am">No es esta canción</button><button class="wide" id="ac">Cancelar</button>`,q=>{
+    q.querySelector('#ao').onclick=()=>{const n=applyLyrics(r.song,C[ci],cs.src);closeDlg();closeSheet();toast(n?n+' frases puestas. Retócalas en Subtítulos → Editar':'En este trozo no se canta ninguna frase')};
+    const an=q.querySelector('#an');if(an)an.onclick=()=>{ci=(ci+1)%C.length;show()};q.querySelector('#am').onclick=()=>songPick(cs);q.querySelector('#ac').onclick=closeDlg});show()}
+function songPick(cs){dlg(`<b>¿Qué canción es?</b><p class="note">No la he reconocido sola (por ejemplo, en un directo). Elígela y luego la frase que suena en la línea blanca.</p><div style="max-height:46vh;overflow:auto">${LETRAS.map((s,i)=>`<button class="wide" data-si="${i}" style="text-align:left">${esc(s.n)}</button>`).join('')}</div><button class="wide" id="sc">Cancelar</button>`,q=>{
+  q.querySelector('#sc').onclick=closeDlg;q.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{const si=+b.dataset.si;
+    dlg(`<b>¿Qué frase se oye en la línea blanca?</b><div style="max-height:52vh;overflow:auto">${LETRAS[si].l.map((l,i)=>`<button class="wide" data-li="${i}" style="text-align:left;font-size:14px">${fmt(l[0]).replace(/^00:/,'0:')} · ${esc(l[3].map(w=>w[0]).join(' '))}</button>`).join('')}</div><button class="wide" id="sc2">Cancelar</button>`,q2=>{
+      q2.querySelector('#sc2').onclick=closeDlg;q2.querySelectorAll('[data-li]').forEach(b2=>b2.onclick=()=>{lay();const it=cs.it;const mt=S.clips.includes(it)?it.in+(t-it.start)*it.speed:it.in+(t-it.start);
+        const n=applyLyrics(si,LETRAS[si].l[+b2.dataset.li][0]-mt,cs.src);closeDlg();closeSheet();toast(n+' frases puestas. Cuádralas en Subtítulos → Editar')})})})})}
+
+/* ================= editar subtítulos al milímetro ================= */
+let mark=null;
+function capList(){return S.texts.filter(x=>x.cap).sort((a,b)=>a.start-b.start)}
+function retime(x,ns,nd){if(x.wt&&x.dur>0){const k=nd/x.dur;x.wt=x.wt.map(w=>+(w*k).toFixed(3))}x.start=Math.max(0,ns);x.dur=Math.max(.2,nd)}
+function capEdit(){mark=null;const L=capList();if(!L.length){toast('Aún no hay subtítulos');return}
+  sheet('Editar subtítulos',`<div class="rw" style="gap:6px;flex-wrap:wrap"><span style="font-size:13px;color:var(--mut);width:100%">Mover todos</span>${[-.1,-.02,.02,.1].map(d=>`<button class="ch" data-all="${d}">${d>0?'+':'−'}${Math.abs(d)} s</button>`).join('')}</div>
+  <button class="wide pr" id="cmk">👆 Marcar al ritmo</button><p class="note" id="cmn" style="margin:4px 0 10px">Dale al botón y toca cada vez que empiece una frase, mientras suena.</p>
+  <div id="cl">${L.map(x=>`<div class="rw" data-id="${x.id}" style="gap:6px;margin:6px 0;align-items:center"><button class="ch" data-go="${x.id}" style="min-width:64px;font-variant-numeric:tabular-nums" aria-label="Ir a esta frase">${fmt(x.start)}</button><button class="ch" data-nd="-.05" aria-label="Antes">−</button><button class="ch" data-nd=".05" aria-label="Después">+</button><input data-tx value="${esc(x.text)}" style="flex:1;min-width:0;height:38px;border-radius:9px;border:0;background:var(--p2);color:var(--ink);padding:0 9px;-webkit-user-select:text;user-select:text"><button class="ch" data-rm aria-label="Borrar frase" style="color:#ff6b6b">✕</button></div>`).join('')}</div>`,r=>{
+  const lbl=x=>{const b=r.querySelector(`[data-go="${x.id}"]`);if(b)b.textContent=fmt(x.start)};
+  r.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const d=+b.dataset.all;for(const x of capList()){x.start=Math.max(0,x.start+d);lbl(x)}dirty=true;commit()});
+  r.querySelector('#cl').addEventListener('click',e=>{const row=e.target.closest('[data-id]');if(!row)return;const x=S.texts.find(q=>q.id===row.dataset.id);if(!x)return;
+    if(e.target.closest('[data-go]')){if(playing)pause();t=x.start+.01;setScroll();sync();dirty=true;showTime()}
+    else if(e.target.closest('[data-nd]')){const d=+e.target.closest('[data-nd]').dataset.nd;x.start=Math.max(0,x.start+d);lbl(x);dirty=true;commit()}
+    else if(e.target.closest('[data-rm]')){S.texts.splice(S.texts.indexOf(x),1);row.remove();commit()}});
+  r.querySelectorAll('[data-tx]').forEach(i=>i.onchange=()=>{const x=S.texts.find(q=>q.id===i.closest('[data-id]').dataset.id);if(!x)return;x.text=i.value;if(x.wt&&x.wt.length!==i.value.split(/\s+/).filter(Boolean).length)x.wt=null;dirty=true;commit()});
+  const mk=r.querySelector('#cmk'),mn=r.querySelector('#cmn');
+  mk.onclick=()=>{if(!mark){const L2=capList();let i=L2.findIndex(x=>x.start>=t-.3);if(i<0)i=0;mark={L:L2,i};if(!playing)play();mk.textContent='👆 TOCA: empieza «'+L2[i].text.slice(0,24)+'»';mn.textContent='Toca justo cuando empiece cada frase. Para acabar, pausa.';return}
+    const{L:L2}=mark;const x=L2[mark.i];if(!x)return;const prev=L2[mark.i-1];if(prev&&prev.start<t&&prev.start+prev.dur>t)retime(prev,prev.start,t-prev.start);
+    const end=x.start+x.dur;retime(x,t,Math.max(.3,end>t+.3?end-t:x.dur));lbl(x);if(prev)lbl(prev);dirty=true;mark.i++;
+    if(mark.i>=L2.length){mark=null;pause();commit();mk.textContent='👆 Marcar al ritmo';mn.textContent='Listo. Revisa y toca − / + para afinar.';return}
+    mk.textContent='👆 TOCA: empieza «'+L2[mark.i].text.slice(0,24)+'»'}})}
 function parseCaps(txt){const out=[];const tc=s=>{const p=s.trim().replace(',','.').split(':').map(Number);return p.reduce((a,b)=>a*60+b,0)};
   if(/-->/.test(txt)){for(const b of txt.split(/\r?\n\r?\n/)){const m=b.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/);if(m)out.push({s:tc(m[1]),e:tc(m[2]),text:m[3].trim().replace(/<[^>]+>/g,'')})}return out}
   const L=txt.split(/\r?\n/).map(l=>l.match(/^\s*\[?((?:\d+:)?\d+(?:[.,]\d+)?)\]?\s+(.+)$/)).filter(Boolean).map(m=>({s:tc(m[1]),text:m[2].trim()}));
@@ -961,7 +1058,7 @@ const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
-if(location.hash==='#test')window.__ed={get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
+if(location.hash==='#test')window.__ed={recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
 /* ================= arrancar ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 

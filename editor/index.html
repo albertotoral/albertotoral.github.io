@@ -217,6 +217,7 @@ let t=0,playing=false,pps=60,sel=null,menu=null,dirty=true,t0=0,w0=0,exporting=n
 const idb=new Promise(r=>{try{const q=indexedDB.open('editor-alberto',1);q.onupgradeneeded=()=>{q.result.createObjectStore('files');q.result.createObjectStore('kv')};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 async function put(st,k,v){const d=await idb;if(!d)return;try{d.transaction(st,'readwrite').objectStore(st).put(v,k)}catch(e){}}
 async function all(st){const d=await idb;if(!d)return[];return new Promise(r=>{try{const o=[];const q=d.transaction(st).objectStore(st).openCursor();q.onsuccess=()=>{const c=q.result;if(c){o.push([c.key,c.value]);c.continue()}else r(o)};q.onerror=()=>r(o)}catch(e){r([])}})}
+async function delMedia(k){const d=await idb;if(!d)return;try{d.transaction('files','readwrite').objectStore('files').delete(k)}catch(e){}}
 async function wipe(){const d=await idb;if(!d)return;try{const x=d.transaction(['files','kv'],'readwrite');x.objectStore('kv').clear();const st=x.objectStore('files');const q=st.openCursor();q.onsuccess=()=>{const c=q.result;if(c){if(c.value.kind!=='font')c.delete();c.continue()}}}catch(e){}}
 let svT;function save(){clearTimeout(svT);svT=setTimeout(()=>put('kv','project',JSON.stringify(S)),400)}
 function migrate(s){
@@ -273,7 +274,7 @@ function setVfx(el,v){if(!el._s||el._v===v)return;try{el._s.disconnect();el._n.f
   last.connect(el._g);el._n=N;el._v=v}catch(e){}}
 const LOCKED=new Set();
 function unlock(e){LOCKED.add(e)}
-function unlockAll(){for(const e of LOCKED){LOCKED.delete(e);if(!e.paused)continue;const m=e.muted;e.muted=true;const p=e.play();if(p&&p.then)p.then(()=>{if(!playing)e.pause();e.muted=m;if(e._want!=null)e.currentTime=e._want;dirty=true}).catch(()=>{e.muted=m;LOCKED.add(e)});else{e.pause();e.muted=m}}}
+function unlockAll(){for(const e of LOCKED){LOCKED.delete(e);if(!e.paused||!e.isConnected)continue;const m=e.muted,v=e.volume,g=e._g?e._g.gain.value:null;e.muted=true;e.volume=0;if(e._g)e._g.gain.value=0;const back=()=>{e.muted=m;e.volume=v;if(e._g&&g!=null)e._g.gain.value=g};const p=e.play();if(p&&p.then)p.then(()=>{if(!playing||!want().some(x=>x[0]===e))e.pause();back();if(e._want!=null)e.currentTime=e._want;dirty=true}).catch(()=>{back();LOCKED.add(e)});else{e.pause();back()}}}
 document.addEventListener('pointerdown',unlockAll,true);document.addEventListener('touchend',unlockAll,true);
 function mkEl(id,src,video){let e=EL[id];const m=M[src];if(!m)return null;if(e&&e._src===src)return e;if(e)e.remove();e=document.createElement(video?'video':'audio');e.preload='auto';e.playsInline=true;e.setAttribute('playsinline','');e.src=m.url;e._src=src;$('#hid').appendChild(e);e.addEventListener('seeked',()=>onSeeked(e));e.addEventListener('loadeddata',()=>{dirty=true;onSeeked(e)});unlock(e);EL[id]=e;wire(e);return e}
 function els(){const o=[];for(const k in M)if(M[k].type==='video')o.push(M[k].el);for(const k in EL)o.push(EL[k]);return o}
@@ -558,6 +559,9 @@ function ui(){
     else if(sel.k==='fx')h+=T('fxchg','Cambiar efecto','chg')+T('fxint','Ajustar','adj')+T('split','Dividir','spl')+T('dup','Duplicar','dup')+T('del','Eliminar','del','red')}
   $('#tb').innerHTML=h;$('#tb').scrollLeft=0;renderTL();dirty=true}
 $('#tb').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)});
+function used(){const u=new Set();for(const k of ['clips','ovs','auds'])for(const o of S[k])u.add(o.src);for(const j of hist){try{const h=JSON.parse(j);for(const k of ['clips','ovs','auds'])for(const o of (h[k]||[]))u.add(o.src)}catch(e){}}return u}
+function dropMedia(id){const m=M[id];if(!m)return;try{m.el.pause&&m.el.pause();m.el.removeAttribute&&m.el.removeAttribute('src');m.el.load&&m.el.load();m.el.remove&&m.el.remove();URL.revokeObjectURL(m.url)}catch(e){}if(SNV[id]){SNV[id].remove();delete SNV[id]}delete M[id];delMedia(id)}
+function purge(){const u=used();for(const id in M)if(!u.has(id))dropMedia(id);for(const k in EL){const live=S.ovs.some(o=>o.id===k)||S.auds.some(a=>a.id===k);if(!live){EL[k].pause();EL[k].remove();delete EL[k]}}}
 function selClipAtT(){const c=clipAt(t);if(!c){toast('Añade un vídeo primero');return null}sel={k:'clip',id:c.id};menu=null;ui();return c}
 function act(a){const o=selObj();if(playing)pause();
   switch(a){
@@ -581,7 +585,7 @@ function act(a){const o=selObj();if(playing)pause();
   case'ratio':ratioSheet();break;
   case'canvas':canvasSheet();break;
   case'split':split();break;
-  case'del':{const L=list(sel.k);L.splice(L.indexOf(o),1);if(EL[o.id]){EL[o.id].pause();EL[o.id].remove();delete EL[o.id]}sel=null;closeSheet();commit();t=Math.min(t,total());break}
+  case'del':{const L=list(sel.k);L.splice(L.indexOf(o),1);setTimeout(purge,0);if(EL[o.id]){EL[o.id].pause();EL[o.id].remove();delete EL[o.id]}sel=null;closeSheet();commit();t=Math.min(t,total());break}
   case'dup':{const n=clone(o);n.id=uid();if(sel.k==='clip')S.clips.splice(S.clips.indexOf(o)+1,0,n);else{const d=n.dur!=null?n.dur:sel.k==='aud'?n.out-n.in:cdur(n);n.start=o.start+d;list(sel.k).push(n)}sel={k:sel.k,id:n.id};commit();toast('Duplicado');break}
   case'ml':case'mr':{const i=S.clips.indexOf(o),j=i+(a==='ml'?-1:1);if(j<0||j>=S.clips.length)break;S.clips.splice(i,1);S.clips.splice(j,0,o);lay();t=o.start+.01;commit();break}
   case'mir':o.mir=o.mir?0:1;commit();break;
@@ -773,6 +777,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('textarea,input'))re
   if(e.code==='Space'){e.preventDefault();playing?pause():play()}else if((e.key==='Delete'||e.key==='Backspace')&&sel)act('del');else if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();$(e.shiftKey?'#redo':'#undo').click()}else if((e.ctrlKey||e.metaKey)&&k==='b'&&sel){e.preventDefault();split()}else if((e.ctrlKey||e.metaKey)&&k==='d'&&sel){e.preventDefault();act('dup')}
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){t=clamp(t+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30),0,total());setScroll();sync();dirty=true;showTime();kfState()}else if(k==='escape'){closeSheet()}});
 new ResizeObserver(()=>renderTL()).observe(sc);
+const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e&&!e.paused)e.pause()};document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});window.addEventListener('pagehide',hush);
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
@@ -781,9 +786,10 @@ if(location.hash==='#test')window.__ed={get S(){return S},set S(v){S=v},get t(){
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
 (async()=>{
-  try{const files=await all('files');
-    for(const[id,f]of files){if(f.kind==='font')await addFont(f.blob,id,f.name.replace(/\.[^.]+$/,''));else{const m=await mkMedia(f.blob,id,f.name,f.kind);if(m.type==='video')thumbs(m)}}
-    const kv=await all('kv');const p=kv.find(x=>x[0]==='project');if(p){const s=migrate(JSON.parse(p[1]));s.clips=s.clips.filter(c=>M[c.src]);s.ovs=(s.ovs||[]).filter(c=>M[c.src]);s.auds=(s.auds||[]).filter(a=>M[a.src]);S={...S0(),...s}}
+  try{const files=await all('files');const kv=await all('kv');const p=kv.find(x=>x[0]==='project');const s0=p?migrate(JSON.parse(p[1])):null;
+    const need=new Set();if(s0)for(const k of ['clips','ovs','auds'])for(const o of (s0[k]||[]))need.add(o.src);
+    for(const[id,f]of files){if(f.kind==='font'){await addFont(f.blob,id,f.name.replace(/\.[^.]+$/,''));continue}if(!need.has(id)){delMedia(id);continue}const m=await mkMedia(f.blob,id,f.name,f.kind);if(m.type==='video')thumbs(m)}
+    if(s0){const s=s0;s.clips=s.clips.filter(c=>M[c.src]);s.ovs=(s.ovs||[]).filter(c=>M[c.src]);s.auds=(s.auds||[]).filter(a=>M[a.src]);S={...S0(),...s}}
   }catch(e){console.warn(e)}
   [W,H]=dims(720);commit();
 })();

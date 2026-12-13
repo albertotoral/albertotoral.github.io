@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="claude:search" content="Editor de vídeo completo en el navegador para móvil y ordenador, organizado como los editores de vídeo para redes del móvil. Vista previa arriba y línea de tiempo con cabezal fijo en el centro; menús de Editar, Audio, Texto, Stickers, Superposición, Efectos, Subtítulos, Filtros, Ajustar, Formato y Lienzo; transiciones, fotogramas clave, máscaras, croma, curvas de velocidad, efectos de sonido y exportación a MP4. Interfaz oscura.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Inter:wght@400;600;700;800&family=Montserrat:wght@600;900&family=Oswald:wght@600&family=Pacifico&family=Poppins:ital,wght@0,600;0,800;0,900;1,600&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Bangers&family=Lobster&family=Kalam:wght@400;700&family=DM+Serif+Display:ital@0;1&family=Great+Vibes&family=Yellowtail&family=Lilita+One&family=Luckiest+Guy&family=Bungee&family=Kanit:wght@700;900&family=Rubik:wght@700;900&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Righteous&family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Inter:wght@400;600;700;800&family=Montserrat:wght@600;900&family=Oswald:wght@600&family=Pacifico&family=Poppins:ital,wght@0,600;0,800;0,900;1,600&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Bangers&family=Lobster&family=Kalam:wght@400;700&family=DM+Serif+Display:ital@0;1&family=Great+Vibes&family=Yellowtail&family=Lilita+One&family=Luckiest+Guy&family=Bungee&family=Kanit:wght@700;900&family=Rubik:wght@700;900&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Righteous&family=Fredoka:wght@600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>@font-face{font-family:"Alberto Playback";src:url(fonts/AlbertoPlayback.ttf) format("truetype");font-display:swap}</style>
 <style>
 :root{color-scheme:dark;--bg:#000;--p1:#141415;--p2:#26262a;--p3:#38383d;--ink:#f2f2f3;--mut:#8d8d93;--ac:#2ee6d6;--hd:#fff}
@@ -185,7 +185,7 @@ textarea{width:100%;min-height:70px;background:var(--p2);color:var(--ink);border
 #dlg>div{width:min(360px,100%);background:var(--p1);border-radius:16px;padding:18px}
 #dlg input{width:100%;height:44px;border-radius:10px;border:0;background:var(--p2);color:var(--ink);padding:0 12px;margin:10px 0;-webkit-user-select:text;user-select:text}
 </style>
-<div id="home"><h1>Proyectos</h1><div id="hcont"></div><button id="hnew"><span>+</span>Nuevo proyecto</button><div id="hlist"></div><p class="note" id="hempty" style="display:none">Aún no tienes proyectos. Toca "Nuevo proyecto" para empezar.</p></div>
+<div id="home" class="op"><h1>Proyectos</h1><div id="hcont"></div><button id="hnew"><span>+</span>Nuevo proyecto</button><div id="hlist"></div><p class="note" id="hempty" style="display:none">Aún no tienes proyectos. Toca "Nuevo proyecto" para empezar.</p></div>
 <div id="dlg"><div id="dlgb"></div></div>
 <div id="sh"><div id="shh"><b id="sht"></b><button id="shx">Hecho</button></div><div id="shb"></div></div>
 <div id="toast"></div>
@@ -966,8 +966,8 @@ if(location.hash==='#test')window.__ed={get S(){return S},set S(v){S=v},get t(){
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
 (async()=>{
-  try{for(const[id,f]of await all('files'))if(f.kind==='font')await addFont(asBlob(f),id,f.name.replace(/\.[^.]+$/,''));
-    const pj=await kvGet('projects');PROJ=pj?JSON.parse(pj):[];LAST=await kvGet('last');
+  try{const pj=await kvGet('projects');PROJ=pj?JSON.parse(pj):[];LAST=await kvGet('last');showHome();
+    all('files').then(async fl=>{for(const[id,f]of fl)if(f.kind==='font')await addFont(asBlob(f),id,f.name.replace(/\.[^.]+$/,''))});
     if(!pj){const old=await kvGet('project');if(old){const st=migrate(JSON.parse(old));if((st.clips||[]).length||(st.texts||[]).length||(st.auds||[]).length){const pr={id:uid(),name:'Proyecto 1',updated:Date.now(),dur:0,thumb:''};PROJ.push(pr);await put('kv','p:'+pr.id,JSON.stringify(st))}kvDel('project')}await put('kv','projects',JSON.stringify(PROJ))}
   }catch(e){console.warn(e)}
   [W,H]=dims(720);hist=[JSON.stringify(S)];hi=0;ui();showHome();gcFiles();

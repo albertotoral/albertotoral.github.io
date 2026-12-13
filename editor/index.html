@@ -286,9 +286,15 @@ async function mkMedia(blob,id,name,kind){
   else{const v=document.createElement(kind==='video'?'video':'audio');v.preload='auto';v.playsInline=true;v.setAttribute('playsinline','');v.src=m.url;$('#hid').appendChild(v);await once(v,'loadedmetadata');m.el=v;m.dur=isFinite(v.duration)?v.duration:0;m.w=v.videoWidth||1;m.h=v.videoHeight||1;wire(v);v.addEventListener('seeked',()=>onSeeked(v));v.addEventListener('loadeddata',()=>{dirty=true;onSeeked(v)});unlock(v)}
   M[id]=m;return m}
 async function thumbs(m){try{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=m.url;$('#hid').appendChild(v);try{await v.play();v.pause()}catch(e){}await once(v,'loadeddata',3000);
-  const n=Math.min(30,Math.max(2,Math.ceil(m.dur)));const c=document.createElement('canvas');c.height=56;c.width=Math.max(20,Math.round(56*m.w/m.h));const x=c.getContext('2d');
-  for(let i=0;i<n;i++){v.currentTime=(i+.5)*m.dur/n;await once(v,'seeked',2500);try{x.drawImage(v,0,0,c.width,c.height);m.th[i]=c.toDataURL('image/jpeg',.55)}catch(e){}if(i%5===4)renderTL()}
-  v.remove();m.thn=n;renderTL()}catch(e){}}
+  /* fotogramas para arrastrar rápido (como CapCut) + miniaturas de la línea de tiempo */
+  const step=m.dur>180?1:m.dur>60?.5:.25;const n=Math.min(600,Math.max(2,Math.ceil(m.dur/step)));m.sfStep=step;m.sf=[];
+  const per=Math.max(1,Math.round(1/step));const nt=Math.ceil(n/per);m.thn=nt;
+  const big=document.createElement('canvas');big.height=Math.min(400,m.h);big.width=Math.max(20,Math.round(big.height*m.w/m.h));const bx=big.getContext('2d');
+  const c=document.createElement('canvas');c.height=56;c.width=Math.max(20,Math.round(56*m.w/m.h));const x=c.getContext('2d');
+  for(let i=0;i<n;i++){v.currentTime=Math.min(m.dur-.03,i*step+.01);await once(v,'seeked',2500);try{bx.drawImage(v,0,0,big.width,big.height);m.sf[i]=await new Promise(r=>big.toBlob(r,'image/jpeg',.62));if(i%per===0){x.drawImage(big,0,0,c.width,c.height);m.th[i/per]=c.toDataURL('image/jpeg',.55)}}catch(e){}if(i%(per*5)===per*5-1)renderTL()}
+  v.remove();renderTL()}catch(e){}}
+function scrubFrame(m,st){if(!m.sf||!m.sf.length)return null;let i=clamp(Math.round(st/m.sfStep),0,m.sf.length-1),j=-1;for(let d=0;d<40;d++){if(m.sf[i-d]){j=i-d;break}if(m.sf[i+d]){j=i+d;break}}if(j<0)return null;
+  if(m.sfCi===j&&m.sfBm)return m.sfBm;if(m.sfWant!==j){m.sfWant=j;createImageBitmap(m.sf[j]).then(bm=>{if(m.sfWant===j){if(m.sfBm&&m.sfBm.close)m.sfBm.close();m.sfBm=bm;m.sfCi=j;dirty=true}else if(bm.close)bm.close()}).catch(()=>{})}return m.sfBm||null}
 function kindOf(f){return f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':/\.(mp4|mov|m4v|webm)$/i.test(f.name)?'video':/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name)?'image':'audio'}
 async function newMedia(f,forceAudio){const id=uid();const k=kindOf(f);const m=await mkMedia(f,id,f.name,forceAudio&&k!=='video'?'audio':k);put('files',id,{name:f.name,kind:m.type,blob:f});if(m.type==='video')thumbs(m);return m}
 function clipFromMedia(m){const c=defClip(m.id);if(m.type==='image'){c.in=100;c.out=103}else{c.out=m.dur||1}return c}
@@ -388,7 +394,7 @@ function transMods(ty,p){const A={dx:0,dy:0,sc:1,rot:0,op:1,blur:0},B={dx:0,dy:0
 
 /* ================= dibujar ================= */
 const tBox=[],oBox=[];
-function mediaSrc(o,srcT,live){const m=M[o.src];if(!m)return null;if(m.type==='image')return m.el;if(o.rev)return revFrame(o,srcT);if(!live)return snap(o.src,srcT);const e=live;return e&&e.readyState>=2?e:snap(o.src,srcT)}
+function mediaSrc(o,srcT,live){const m=M[o.src];if(!m)return null;if(m.type==='image')return m.el;if(o.rev)return revFrame(o,srcT);if(!live)return snap(o.src,srcT);const e=live;if(!playing&&(e.seeking||e.readyState<2||Math.abs(e.currentTime-srcT)>.08)){const f=scrubFrame(m,srcT);if(f)return f}return e&&e.readyState>=2?e:snap(o.src,srcT)}
 function params(o,m,lt,d,mods,isMain){const tr=getTr(o,lt);const an=anim(o,lt,d);const cr=o.crop;const mw=m.w*(cr?cr.w:1),mh=m.h*(cr?cr.h:1);const fit=Math.min(W/mw,H/mh);
   let sc=tr.sc*an.sc*(mods?mods.sc:1);const dw=mw*fit*sc,dh=mh*fit*sc;
   const cx=W/2+(isMain?tr.x:tr.x)*W+(an.dx+(mods?mods.dx:0))*W,cy=H/2+tr.y*H+(an.dy+(mods?mods.dy:0))*H;

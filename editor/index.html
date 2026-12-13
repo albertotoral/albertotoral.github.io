@@ -50,6 +50,10 @@ input,textarea,select{font-size:16px}
 #kfB.on svg{fill:var(--ac);stroke:var(--ac)}
 #app.fs #top,#app.fs #tlw,#app.fs #tb,#app.fs #undo,#app.fs #redo,#app.fs #kfB{display:none}
 #app.fs #pv{padding:0}
+#fsb{display:none}
+#app.fs #fsb{display:flex;align-items:center;gap:10px;position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));padding:0 16px;z-index:16;font:600 12px Inter;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 1px 3px #000}
+#fsr{flex:1;accent-color:#fff;height:36px}
+#app.fs #tm{visibility:hidden}
 #app.fs #ctl{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000a);z-index:15}
 </style>
 <div id="app">
@@ -62,6 +66,7 @@ input,textarea,select{font-size:16px}
 <div id="pv">
 <canvas id="cv" width="720" height="1280"></canvas>
 <div id="empty"><b>Nuevo proyecto</b><p>Añade vídeos o fotos. Todo se edita dentro de tu móvil u ordenador: no se sube nada a ningún sitio.</p><button id="bigadd">+ Añadir vídeos</button></div>
+<div id="fsb"><span id="fst0">0:00</span><input type="range" id="fsr" min="0" max="1" step="0.01" value="0" aria-label="Posición del vídeo"><span id="fst1">0:00</span></div>
 <div id="pick">Toca el color que quieres quitar</div>
 </div>
 <div id="ctl">
@@ -348,7 +353,8 @@ function setTr(o,patch){const lt=localT(o);if(o.kf&&o.kf.length){const cur=getTr
 function kfToggle(){const o=selObj();if(!o||!o.tr){toast('Selecciona un clip, superposición o texto');return}o.kf=o.kf||[];const lt=localT(o);const d=o.dur!=null?o.dur:cdur(o);if(lt<0||lt>d){toast('Pon la línea blanca dentro del elemento');return}
   const i=o.kf.findIndex(k=>Math.abs(k.t-lt)<.04);if(i>=0){o.kf.splice(i,1);toast('Fotograma clave quitado')}else{const cur=getTr(o,lt);o.kf.push({t:+lt.toFixed(3),v:cur});o.kf.sort((a,b)=>a.t-b.t);toast(o.kf.length===1?'Fotograma clave puesto. Muévete en el tiempo y cambia posición o tamaño':'Fotograma clave puesto')}commit()}
 $('#kfB').onclick=kfToggle;
-$('#fsB').onclick=()=>{const a=$('#app');const on=!a.classList.contains('fs');a.classList.toggle('fs',on);closeSheet();$('#fsB').innerHTML=on?'<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';try{if(on&&document.documentElement.requestFullscreen&&!IOS)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}setTimeout(()=>{renderTL();dirty=true},60)};
+$('#fsr').addEventListener('input',e=>{if(playing)pause();t=clamp(+e.target.value,0,total());scrubbing=true;clearTimeout(scrubT);scrubT=setTimeout(()=>{scrubbing=false;sync();dirty=true},160);setScroll();sync();dirty=true;$('#fst0').textContent=fmt(t).replace(/\.\d$/,'')});
+$('#fsB').onclick=()=>{const a=$('#app');const on=!a.classList.contains('fs');a.classList.toggle('fs',on);closeSheet();$('#fsB').innerHTML=on?'<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';try{if(on&&document.documentElement.requestFullscreen&&!IOS)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}setTimeout(()=>{renderTL();fsUpd();dirty=true},60)};
 
 /* ================= audio ================= */
 let ctx=null,mix,mon,rdst;
@@ -596,7 +602,8 @@ $('#play').onclick=()=>playing?pause():play();
 const sc=$('#sc'),inner=$('#inner');let lastSet=-1;
 function setScroll(){const v=t*pps;lastSet=Math.round(v);sc.scrollLeft=v}
 sc.addEventListener('scroll',()=>{if(Math.abs(sc.scrollLeft-lastSet)<=1)return;if(exporting)return;if(playing)pause();scrubbing=true;clearTimeout(scrubT);scrubT=setTimeout(()=>{scrubbing=false;sync();dirty=true},140);t=clamp(sc.scrollLeft/pps,0,total());lastSet=-1;sync();dirty=true;showTime();kfState()});
-function showTime(){$('#tm').innerHTML=`<b>${fmt(t)}</b> / ${fmt(total())}`}
+function fsUpd(){if(!$('#app').classList.contains('fs'))return;const T=total();const r=$('#fsr');r.max=Math.max(.01,T);if(document.activeElement!==r||playing)r.value=t;$('#fst0').textContent=fmt(t).replace(/\.\d$/,'');$('#fst1').textContent=fmt(T).replace(/\.\d$/,'')}
+function showTime(){fsUpd();$('#tm').innerHTML=`<b>${fmt(t)}</b> / ${fmt(total())}`}
 function kfState(){const o=selObj();const on=!!(o&&o.kf&&o.kf.some(k=>Math.abs(k.t-localT(o))<.04));$('#kfB').classList.toggle('on',on)}
 function loop(now){if(playing){const T=total();t=t0+(now-w0)/1000;if(!exporting){const c=clipAt(t);const mm=c&&M[c.src];if(mm&&mm.type==='video'&&!c.rev&&!c.curve&&!mm.el.paused&&!mm.el.seeking&&mm.el.readyState>=3){const tv=c.start+(mm.el.currentTime-c.in)/c.speed;if(tv>=c.start&&Math.abs(tv-t)<.6){t+=(tv-t)*.08;t0=t;w0=now}}}if(exporting)$('#bar i').style.width=(clamp(t/T,0,1)*100)+'%';if(t>=T){t=T;if(exporting)finishExport();else pause()}if(!exporting)setScroll();sync();dirty=true;showTime()}
   if(dirty){dirty=false;draw()}requestAnimationFrame(loop)}

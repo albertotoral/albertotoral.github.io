@@ -863,13 +863,13 @@ function sfxSheet(){const cats=['Todos',...new Set(SFX.map(x=>x[2]))];const nq=x
   r.querySelectorAll('[data-pl]').forEach(b=>b.onclick=async()=>{actx();const buf=await sfxBuf(b.dataset.pl);if(ctx){const s2=ctx.createBufferSource();s2.buffer=buf;s2.connect(mon);s2.start()}});
   r.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{actx();const name=b.dataset.sx;const buf=await sfxBuf(name);const blob=wav(buf);const m=await newMedia(new File([blob],(SFX.find(x=>x[0]===name)||[0,name])[1]+'.wav',{type:'audio/wav'}),true);addAudItem(m);commit();closeSheet();toast('Sonido añadido')})})}
 function capSheet(lyr){const st0=lyr?13:12;const nCap=S.texts.filter(x=>x.cap).length;
-  sheet(lyr?'Letra (karaoke)':'Subtítulos',`<button class="wide pr" id="cauto">🎵 Mis canciones: poner la letra sola</button>${nCap?`<button class="wide" id="cedit">✏️ Editar subtítulos (${nCap})</button>`:''}
+  sheet(lyr?'Letra (karaoke)':'Subtítulos',`<button class="wide pr" id="cvoz">🎙 Sacar la letra del audio</button><button class="wide" id="cauto">🎵 Mis canciones de Alberto (con clave)</button>${nCap?`<button class="wide" id="cedit">✏️ Editar subtítulos (${nCap})</button>`:''}
   <div class="sub">Estilo</div><div class="chips">${TPL.map(([n],i)=>`<button class="ch${i===st0?' on':''}" data-cs="${i}">${n}</button>`).join('')}</div><div class="chips"><button class="ch${lyr?' on':''}" id="ckar">Karaoke</button><button class="ch" id="cpos">Abajo</button></div>
   <div class="sub">O pégalos a mano</div><p class="note" style="margin-top:0">Archivo .srt, o una línea por frase empezando por el segundo, por ejemplo:<br>0:05.2 Que me muero por tus besos</p><textarea id="ctx" placeholder="0:05.2 Primera frase"></textarea><button class="wide" id="cfile">Cargar archivo .srt o .txt</button><button class="wide" id="cgo">Crear subtítulos</button>${LETRAS?'<button class="wide" id="clock" style="color:var(--mut)">🔒 Bloquear mis letras en este móvil</button>':''}`,r=>{
   CAPO.st=st0;CAPO.kar=lyr;CAPO.pos='Abajo';
   r.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{CAPO.st=+b.dataset.cs;r.querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x===b))});
   const kb=r.querySelector('#ckar');kb.onclick=()=>{CAPO.kar=!CAPO.kar;kb.classList.toggle('on',CAPO.kar)};const pb=r.querySelector('#cpos');pb.onclick=()=>{CAPO.pos=CAPO.pos==='Abajo'?'Centro':CAPO.pos==='Centro'?'Arriba':'Abajo';pb.textContent=CAPO.pos};
-  r.querySelector('#cauto').onclick=()=>autoSubs();const ce=r.querySelector('#cedit');if(ce)ce.onclick=capEdit;
+  r.querySelector('#cauto').onclick=()=>autoSubs();r.querySelector('#cvoz').onclick=voiceSubs;const ce=r.querySelector('#cedit');if(ce)ce.onclick=capEdit;
   const cl=r.querySelector('#clock');if(cl)cl.onclick=()=>{LETRAS=null;kvDel('letras');toast('Letras bloqueadas: pedirá la clave otra vez');capSheet(lyr)};
   r.querySelector('#cfile').onclick=()=>{$('#fS').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)r.querySelector('#ctx').value=await f.text()};$('#fS').click()};
   r.querySelector('#cgo').onclick=()=>{const items=parseCaps(r.querySelector('#ctx').value);if(!items.length)return toast('No he encontrado tiempos en el texto');
@@ -923,14 +923,45 @@ async function pcm8k(m,from,len){const ab=await m.blob.arrayBuffer();actx();cons
 async function recognize(cs){const m=M[cs.src];if(!m||!m.blob)return null;const from=Math.max(0,cs.it.in-1),len=Math.min(150,cs.it.out-cs.it.in+2);
   const[x,db]=await Promise.all([pcm8k(m,from,len),fpDB()]);const r=FP.match(db,x);if(!r||r.score<12||r.score<2.5*r.second)return null;
   r.offset-=from;r.cands=r.cands.map(o=>+(o-from).toFixed(3));return r}
-function applyLyrics(si,off,src){const song=LETRAS[si];lay();const segs=[];
+function placeLines(lines,src,kind){lay();const segs=[];
   for(const c of S.clips)if(c.src===src&&!c.rev&&!(c.curve&&CURVES[c.curve]))segs.push({a:c.in,b:c.out,t0:c.start,sp:c.speed});
   for(const a of S.auds)if(a.src===src)segs.push({a:a.in,b:a.out,t0:a.start,sp:1});
-  S.texts=S.texts.filter(x=>x.cap!=='auto');let n=0;
-  for(const[s,e,,w]of song.l){const ms=s-off,me=e-off;for(const g of segs){if(me<=g.a||ms>=g.b)continue;const a=Math.max(ms,g.a),b=Math.min(me,g.b);if(b-a<.25)continue;
-    const ws=w.filter(([,tw])=>tw-off>=a-.15&&tw-off<b);if(!ws.length)continue;const st=g.t0+(a-g.a)/g.sp;
-    S.texts.push(capItem(ws.map(q=>q[0]).join(' '),st,(b-a)/g.sp,ws.map(([,tw])=>+Math.max(0,(tw-off-a)/g.sp).toFixed(3)),'auto'));n++}}
+  S.texts=S.texts.filter(x=>x.cap!==kind);let n=0;
+  for(const{s:ms,e:me,w}of lines){for(const g of segs){if(me<=g.a||ms>=g.b)continue;const a=Math.max(ms,g.a),b=Math.min(me,g.b);if(b-a<.25)continue;
+    const ws=w.filter(([,tw])=>tw>=a-.15&&tw<b);if(!ws.length)continue;const st=g.t0+(a-g.a)/g.sp;
+    S.texts.push(capItem(ws.map(q=>q[0]).join(' '),st,(b-a)/g.sp,ws.map(([,tw])=>+Math.max(0,(tw-a)/g.sp).toFixed(3)),kind));n++}}
   commit();return n}
+function applyLyrics(si,off,src){return placeLines(LETRAS[si].l.map(([s,e,,w])=>({s:s-off,e:e-off,w:w.map(([q,tw])=>[q,tw-off])})),src,'auto')}
+
+/* ================= sacar la letra del audio (IA Whisper dentro del propio móvil) ================= */
+const ASR={};
+async function asrPipe(q,onp){if(ASR[q])return ASR[q];let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')}catch(e){T=await import('./tjs/transformers.min.js')}T.env.allowLocalModels=false;const tb=new URL('./tjs/',location.href).href;T.env.backends.onnx.wasm.wasmPaths={mjs:tb+'ort-wasm-simd-threaded.mjs',wasm:tb+'ort-wasm-simd-threaded.wasm'};
+  const id='onnx-community/whisper-'+(q==='small'?'small':'base')+'_timestamped';const prog={};
+  ASR[q]=await T.pipeline('automatic-speech-recognition',id,{dtype:'q8',device:'wasm',progress_callback:x=>{if(x.status==='progress'&&x.total){prog[x.file]=[x.loaded,x.total];let a=0,b=0;for(const k in prog){a+=prog[k][0];b+=prog[k][1]}onp('Descargando la IA (solo la primera vez): '+Math.round(a/b*100)+' %')}}});return ASR[q]}
+async function pcmAt(m,from,len,sr){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
+  const buf=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
+  from=Math.max(0,Math.min(from,buf.duration-.5));len=Math.max(.5,Math.min(len,buf.duration-from));const oc=new OfflineAudioContext(1,Math.ceil(len*sr),sr);const s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0,from,len);return{x:(await oc.startRendering()).getChannelData(0),from}}
+const JUNK=/amara\.org|suscr[ií]b|gracias por ver|subt[ií]tulos (realizados|por)/i;
+function wordsToLines(W){const L=[];let cur=null;
+  for(const w of W){const tx=w.text.trim();if(!tx)continue;const brk=!cur||w.s-cur.e>.6||cur.w.length>=7||(cur.txt+' '+tx).length>34||/[.!?¿¡]$/.test(cur.w[cur.w.length-1][0])||(cur.w.length>=3&&/[,;:]$/.test(cur.w[cur.w.length-1][0]));
+    if(brk){cur={s:w.s,e:w.e,w:[],txt:''};L.push(cur)}cur.w.push([tx,w.s]);cur.e=w.e;cur.txt+=(cur.txt?' ':'')+tx}
+  return L.filter(l=>!JUNK.test(l.txt)).map(l=>({s:l.s,e:Math.max(l.e,l.s+.4),w:l.w}))}
+async function transcribe(cs,q,lang,onp){const it=cs.it,m=M[cs.src];onp('Preparando el audio…');const sr=16000;
+  const{x,from}=await pcmAt(m,it.in,it.out-it.in,sr);const pipe=await asrPipe(q,onp);const W=[];const N=x.length,CH=25*sr;let p=0;
+  while(p<N){let e=Math.min(N,p+CH);if(e<N){/* corta en el trozo más silencioso, para no partir palabras */let best=e,bv=1e9;for(let k=e-2*sr;k<Math.min(N,e+2*sr);k+=sr/50){let v=0;for(let j=0;j<sr/50;j++)v+=x[k+j]*x[k+j];if(v<bv){bv=v;best=k}}e=best}
+    onp('Escuchando: '+Math.round(p/N*100)+' %');const r=await pipe(x.subarray(p,e),{language:lang||null,task:'transcribe',return_timestamps:'word'});
+    for(const c of r.chunks||[])if(c.timestamp&&c.timestamp[0]!=null)W.push({text:c.text,s:from+p/sr+c.timestamp[0],e:from+p/sr+(c.timestamp[1]??c.timestamp[0]+.3)});p=e}
+  return wordsToLines(W)}
+function voiceSubs(){const cs=capSource();if(!cs){toast('Añade primero el vídeo o la canción');return}
+  const pc=!/iPhone|iPad|Android/i.test(navigator.userAgent);let q=pc?'small':'base',lang='spanish';
+  const show=()=>dlg(`<b>Sacar la letra del audio</b><p class="note">La IA escucha el vídeo aquí mismo, sin internet (la primera vez descarga el modelo). Luego corriges lo que falle en Editar subtítulos.</p>
+    <div class="sub">Calidad</div><div class="chips"><button class="ch${q==='base'?' on':''}" data-q="base">Rápida (80 MB)</button><button class="ch${q==='small'?' on':''}" data-q="small">Precisa (250 MB)</button></div><p class="note" style="margin-top:2px">${q==='small'?'Mejor para canciones. Recomendada en ordenador; en el móvil va lenta.':'Buena para voz hablada. La mejor para el móvil.'}</p>
+    <div class="sub">Idioma</div><div class="chips"><button class="ch${lang==='spanish'?' on':''}" data-l="spanish">Español</button><button class="ch${lang==='english'?' on':''}" data-l="english">Inglés</button><button class="ch${!lang?' on':''}" data-l="">Detectar</button></div>
+    <button class="wide pr" id="vgo">Empezar</button><button class="wide" id="vc">Cancelar</button>`,r=>{
+    r.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{q=b.dataset.q;show()});r.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lang=b.dataset.l;show()});r.querySelector('#vc').onclick=closeDlg;
+    r.querySelector('#vgo').onclick=async()=>{dlg('<b>Sacando la letra…</b><p class="note" id="vp">Empezando…</p><p class="note">No cierres la app mientras tanto.</p>',()=>{});const onp=s=>{const e=$('#vp');if(e)e.textContent=s};
+      let L;try{L=await transcribe(cs,q,lang,onp)}catch(e){closeDlg();console.error(e);toast(/fetch|network|load/i.test(String(e))?'Necesito internet la primera vez para descargar la IA':'No he podido escuchar este vídeo (¿tiene sonido?)');return}
+      const n=L.length?placeLines(L,cs.src,'voz'):0;closeDlg();closeSheet();toast(n?n+' frases puestas. Corrígelas en Subtítulos → Editar':'No he oído ninguna frase')}});show()}
 async function autoSubs(){const cs=capSource();if(!cs){toast('Añade primero el vídeo o la canción');return}
   if(!await letras()){pinDlg(autoSubs);return}
   dlg('<b>Escuchando la canción…</b><p class="note">Busco cuál de tus temas es y en qué segundo va. Tarda unos segundos.</p>',()=>{});
@@ -951,6 +982,8 @@ function capList(){return S.texts.filter(x=>x.cap).sort((a,b)=>a.start-b.start)}
 function retime(x,ns,nd){if(x.wt&&x.dur>0){const k=nd/x.dur;x.wt=x.wt.map(w=>+(w*k).toFixed(3))}x.start=Math.max(0,ns);x.dur=Math.max(.2,nd)}
 function capEdit(){mark=null;const L=capList();if(!L.length){toast('Aún no hay subtítulos');return}
   sheet('Editar subtítulos',`<div class="rw" style="gap:6px;flex-wrap:wrap"><span style="font-size:13px;color:var(--mut);width:100%">Mover todos</span>${[-.1,-.02,.02,.1].map(d=>`<button class="ch" data-all="${d}">${d>0?'+':'−'}${Math.abs(d)} s</button>`).join('')}</div>
+  <div class="sub">Estilo de todos</div><div class="rw" style="gap:6px;flex-wrap:wrap"><select id="caf" style="flex:1;min-width:150px;height:38px;border-radius:9px;border:0;background:var(--p2);color:var(--ink);padding:0 8px">${[...FONTS.map(f=>[f[0],f[1]]),...fonts.map(f=>[f,400])].map(([f,w])=>`<option value="${esc(f)}|${w}"${L[0].font===f&&(L[0].w||400)==w?' selected':''}>${esc(f)}${w>=700?' (gruesa)':''}</option>`).join('')}</select><button class="ch" data-sz="-6" aria-label="Más pequeña">A−</button><button class="ch" data-sz="6" aria-label="Más grande">A+</button></div>
+  <div class="rw" style="gap:8px;flex-wrap:wrap;margin:6px 0 4px;align-items:center"><label style="font-size:13px">Color <input type="color" id="cac" value="${L[0].col||'#ffffff'}"></label><label style="font-size:13px">Karaoke <input type="color" id="cak" value="${L[0].kc||'#ffd400'}"></label><button class="ch${L[0].kar?' on':''}" id="caK">Karaoke</button><button class="ch" id="caP">${L[0].tr.y>.6?'Abajo':L[0].tr.y<.35?'Arriba':'Centro'}</button></div>
   <button class="wide pr" id="cmk">👆 Marcar al ritmo</button><p class="note" id="cmn" style="margin:4px 0 10px">Dale al botón y toca cada vez que empiece una frase, mientras suena.</p>
   <div id="cl">${L.map(x=>`<div class="rw" data-id="${x.id}" style="gap:6px;margin:6px 0;align-items:center"><button class="ch" data-go="${x.id}" style="min-width:64px;font-variant-numeric:tabular-nums" aria-label="Ir a esta frase">${fmt(x.start)}</button><button class="ch" data-nd="-.05" aria-label="Antes">−</button><button class="ch" data-nd=".05" aria-label="Después">+</button><input data-tx value="${esc(x.text)}" style="flex:1;min-width:0;height:38px;border-radius:9px;border:0;background:var(--p2);color:var(--ink);padding:0 9px;-webkit-user-select:text;user-select:text"><button class="ch" data-rm aria-label="Borrar frase" style="color:#ff6b6b">✕</button></div>`).join('')}</div>`,r=>{
   const lbl=x=>{const b=r.querySelector(`[data-go="${x.id}"]`);if(b)b.textContent=fmt(x.start)};
@@ -960,6 +993,12 @@ function capEdit(){mark=null;const L=capList();if(!L.length){toast('Aún no hay 
     else if(e.target.closest('[data-nd]')){const d=+e.target.closest('[data-nd]').dataset.nd;x.start=Math.max(0,x.start+d);lbl(x);dirty=true;commit()}
     else if(e.target.closest('[data-rm]')){S.texts.splice(S.texts.indexOf(x),1);row.remove();commit()}});
   r.querySelectorAll('[data-tx]').forEach(i=>i.onchange=()=>{const x=S.texts.find(q=>q.id===i.closest('[data-id]').dataset.id);if(!x)return;x.text=i.value;if(x.wt&&x.wt.length!==i.value.split(/\s+/).filter(Boolean).length)x.wt=null;dirty=true;commit()});
+  const allS=f=>{for(const x of capList())f(x);dirty=true;commit()};
+  r.querySelector('#caf').onchange=e=>{const[f,w]=e.target.value.split('|');try{document.fonts.load(`${w} 60px "${f}"`).then(()=>dirty=true)}catch(_){}allS(x=>{x.font=f;x.w=+w})};
+  r.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>allS(x=>{x.size=clamp((x.size||64)+ +b.dataset.sz,20,200)}));
+  r.querySelector('#cac').onchange=e=>allS(x=>{x.col=e.target.value});r.querySelector('#cak').onchange=e=>allS(x=>{x.kc=e.target.value});
+  const kk=r.querySelector('#caK');kk.onclick=()=>{const v=!capList()[0].kar;kk.classList.toggle('on',v);allS(x=>{x.kar=v?1:0})};
+  const pp=r.querySelector('#caP');pp.onclick=()=>{const n=pp.textContent==='Abajo'?'Centro':pp.textContent==='Centro'?'Arriba':'Abajo';pp.textContent=n;allS(x=>{x.tr.y=n==='Abajo'?.75:n==='Arriba'?.22:.5})};
   const mk=r.querySelector('#cmk'),mn=r.querySelector('#cmn');
   mk.onclick=()=>{if(!mark){const L2=capList();let i=L2.findIndex(x=>x.start>=t-.3);if(i<0)i=0;mark={L:L2,i};if(!playing)play();mk.textContent='👆 TOCA: empieza «'+L2[i].text.slice(0,24)+'»';mn.textContent='Toca justo cuando empiece cada frase. Para acabar, pausa.';return}
     const{L:L2}=mark;const x=L2[mark.i];if(!x)return;const prev=L2[mark.i-1];if(prev&&prev.start<t&&prev.start+prev.dur>t)retime(prev,prev.start,t-prev.start);
@@ -1058,7 +1097,7 @@ const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
-if(location.hash==='#test')window.__ed={recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
+if(location.hash==='#test')window.__ed={transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
 /* ================= arrancar ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 

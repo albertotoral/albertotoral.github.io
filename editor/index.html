@@ -14,7 +14,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="claude:search" content="Editor de vídeo completo en el navegador para móvil y ordenador, organizado como los editores de vídeo para redes del móvil. Vista previa arriba y línea de tiempo con cabezal fijo en el centro; menús de Editar, Audio, Texto, Stickers, Superposición, Efectos, Subtítulos, Filtros, Ajustar, Formato y Lienzo; transiciones, fotogramas clave, máscaras, croma, curvas de velocidad, efectos de sonido y exportación a MP4. Interfaz oscura.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Inter:wght@400;600;700;800&family=Montserrat:wght@600;900&family=Oswald:wght@600&family=Pacifico&family=Poppins:wght@600;800&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Bangers&family=Lobster&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Inter:wght@400;600;700;800&family=Montserrat:wght@600;900&family=Oswald:wght@600&family=Pacifico&family=Poppins:ital,wght@0,600;0,800;0,900;1,600&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Bangers&family=Lobster&family=Kalam:wght@400;700&family=DM+Serif+Display:ital@0;1&family=Great+Vibes&family=Yellowtail&family=Lilita+One&family=Luckiest+Guy&family=Bungee&family=Kanit:wght@700;900&family=Rubik:wght@700;900&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Righteous&family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<style>@font-face{font-family:"Alberto Playback";src:url(fonts/AlbertoPlayback.ttf) format("truetype");font-display:swap}</style>
 <style>
 :root{color-scheme:dark;--bg:#000;--p1:#141415;--p2:#26262a;--p3:#38383d;--ink:#f2f2f3;--mut:#8d8d93;--ac:#2ee6d6;--hd:#fff}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -41,9 +42,9 @@ input,textarea,select{font-size:16px}
 #bigadd{height:52px;padding:0 26px;border-radius:26px;background:var(--hd);color:#000;font-weight:700;font-size:16px}
 #pick{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--ac);color:#001a18;padding:6px 12px;border-radius:10px;font-weight:700;font-size:13px;display:none}
 #ctl{display:flex;align-items:center;gap:2px;height:44px;padding:0 8px;flex:none;background:#000}
-#tm{flex:1;font:600 12px Inter;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+#tm{flex:1;font:600 11px Inter;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
 #tm b{color:var(--ink)}
-.ib{width:42px;height:42px;display:grid;place-items:center;border-radius:21px}
+.ib{width:38px;height:42px;display:grid;place-items:center;border-radius:21px}
 .ib:disabled{opacity:.3}
 .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #play svg{fill:currentColor;stroke:none;width:26px;height:26px}
@@ -209,7 +210,11 @@ const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60),r=s-m*60;return String
 const clone=o=>JSON.parse(JSON.stringify(o));
 const eo=p=>1-(1-p)**3, eio=p=>p<.5?4*p*p*p:1-(-2*p+2)**3/2;
 const RAT={'9:16':[9,16],'1:1':[1,1],'4:5':[4,5],'3:4':[3,4],'16:9':[16,9],'4:3':[4,3],'2:1':[2,1]};
-const FONTS=[['Montserrat',900],['Anton',400],['Bebas Neue',400],['Archivo Black',400],['Poppins',800],['Oswald',600],['Inter',800],['Bangers',400],['Pacifico',400],['Lobster',400],['Permanent Marker',400],['Playfair Display',700]];
+const FONTS=[['Kalam',700,'Mías'],['Alberto Playback',400,'Mías'],['Kalam',400,'Mías'],
+ ['Anton',400,'Gordas'],['Bebas Neue',400,'Gordas'],['Poppins',900,'Gordas'],['Poppins',800,'Gordas'],['Archivo Black',400,'Gordas'],['Montserrat',900,'Gordas'],['Oswald',600,'Gordas'],['Inter',800,'Gordas'],
+ ['DM Serif Display',400,'Elegantes'],['Playfair Display',700,'Elegantes'],['Poppins',600,'Elegantes'],
+ ['Great Vibes',400,'Manuscritas'],['Pacifico',400,'Manuscritas'],['Lobster',400,'Manuscritas'],['Yellowtail',400,'Manuscritas'],['Permanent Marker',400,'Manuscritas'],['Dancing Script',700,'Manuscritas'],['Caveat',700,'Manuscritas'],
+ ['Bangers',400,'Populares'],['Lilita One',400,'Populares'],['Luckiest Guy',400,'Populares'],['Bungee',400,'Populares'],['Kanit',900,'Populares'],['Rubik',900,'Populares'],['Righteous',400,'Populares'],['Fredoka',600,'Populares']];
 const COLS=['#ffffff','#000000','#ffd400','#ff3b30','#2ee6d6','#ff4fa3','#34c759','#ff9500','#5856d6','#007aff','#a2845e','#8e8e93'];
 const ADJ0={br:0,ct:0,st:0,tp:0,tn:0,sh:0,vg:0};
 const TR0={x:0,y:0,sc:1,rot:0};
@@ -248,7 +253,7 @@ const TPL=[
  ['Rotulador',{font:'Permanent Marker',w:400,col:'#ffffff',stk:'#000000',stw:8,bgc:'',shd:0,glow:''}],
  ['Elegante',{font:'Playfair Display',w:700,col:'#ffffff',stk:'',bgc:'',shd:1,shb:30,glow:''}],
  ['Subtítulo',{font:'Inter',w:800,col:'#ffffff',stk:'',bgc:'#000000',bga:55,bgr:16,shd:0,glow:''}],
- ['Karaoke',{font:'Montserrat',w:900,col:'#ffffff',stk:'#000000',stw:10,bgc:'',shd:1,kar:1,kc:'#ffd400',glow:''}]];
+ ['Karaoke',{font:'Kalam',w:700,col:'#ffffff',stk:'#000000',stw:10,bgc:'',shd:1,kar:1,kc:'#ffd400',glow:''}]];
 
 /* ================= recursos medidos de CapCut (filtros .cube y transiciones) ================= */
 const LUTN={f01_tren:['Tren de alta velocidad','Habituales',35],f02_retroamericano:['Retro americano','Habituales'],f03_manchalateral:['Mancha lateral','Habituales'],f04_brillocinematico:['Brillo cinemático','Habituales',20],f05_kendall:['Kendall','Habituales'],f06_kodak500t:['Kodak 500T','Habituales'],f07_pelicularetro:['Película retro','Habituales'],f08_cerdena:['Cerdeña','Habituales'],f09_ccdflash:['CCD con flash','Habituales'],
@@ -296,6 +301,7 @@ function showHome(){if(PID){saveNow();LAST=PID}
 async function openProject(id){unloadAll();const j=await kvGet('p:'+id);let st=S0();if(j)try{st={...S0(),...migrate(JSON.parse(j))}}catch(e){}
   toast('Abriendo…');for(const sid of refsOf(st)){const f=await fileGet(sid);if(!f)continue;const m=await mkMedia(asBlob(f),sid,f.name,f.kind);if(m.type==='video')thumbs(m)}
   st.clips=st.clips.filter(c=>M[c.src]);st.ovs=(st.ovs||[]).filter(c=>M[c.src]);st.auds=(st.auds||[]).filter(a=>M[a.src]);S=st;PID=id;put('kv','last',id);
+  for(const x of S.texts){try{document.fonts.load(`${x.w||400} 60px "${x.font}"`).then(()=>dirty=true)}catch(e){}}
   sel=null;menu=null;t=0;hist=[];hi=-1;[W,H]=dims(720);$('#pname').textContent=(PROJ.find(x=>x.id===id)||{}).name||'';$('#home').classList.remove('op');commit()}
 async function newProject(){const n=PROJ.length+1;const pr={id:uid(),name:'Proyecto '+n,updated:Date.now(),dur:0,thumb:''};PROJ.push(pr);await put('kv','projects',JSON.stringify(PROJ));await put('kv','p:'+pr.id,JSON.stringify(S0()));await openProject(pr.id);$('#fM').click()}
 function dlg(html,bind){$('#dlgb').innerHTML=html;$('#dlg').classList.add('op');bind($('#dlgb'))}
@@ -561,8 +567,8 @@ function draw(){
   if(sel&&!exporting){ox.save();ox.strokeStyle='#fff';ox.lineWidth=Math.max(2,3*K);ox.setLineDash([14*K,9*K]);const b=sel.k==='text'?tBox.find(b=>b.id===sel.id):sel.k==='ov'?oBox.find(b=>b.id===sel.id):null;if(b)ox.strokeRect(b.x,b.y,b.w,b.h);ox.restore()}
 }
 function drawText(x){
-  const lt=t-x.start,d=x.dur;const tr=getTr(x,lt);const an=anim(x,lt,d);let txt=x.text;
-  if(x.anIn&&x.anIn.t==='type'){const q=clamp(lt/Math.max(.4,txt.length*.05),0,1);txt=txt.slice(0,Math.ceil(txt.length*q))}
+  const lt=t-x.start,d=x.dur;const tr=getTr(x,lt);const editing=!playing&&!exporting&&sel&&sel.id===x.id;const an=editing?{dx:0,dy:0,sc:1,rot:0,op:1,blur:0}:anim(x,lt,d);let txt=x.text;
+  if(!editing&&x.anIn&&x.anIn.t==='type'){const q=clamp(lt/Math.max(.4,txt.length*.05),0,1);txt=txt.slice(0,Math.ceil(txt.length*q))}
   const fs=x.size*K;const fam=x.emo?'"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif':`"${x.font}",sans-serif`;
   ox.save();ox.font=`${x.w||400} ${fs}px ${fam}`;ox.textBaseline='middle';if('letterSpacing' in ox)ox.letterSpacing=(x.ls||0)*K+'px';
   const full=x.text.split('\n');const lh=fs*(x.lh||115)/100;const widths=full.map(l=>ox.measureText(l).width);const tw=Math.max(...widths,10);const bh=lh*full.length;
@@ -820,7 +826,8 @@ function canvasSheet(cur='Color'){tabs('Lienzo',['Color','Desenfoque'],cur,tb=>{
 function textSheet(cur='Texto'){const o=selObj();if(!o||sel.k!=='text')return;const F=[...FONTS,...fonts.map(f=>[f,400])];
   tabs(o.emo?'Sticker':'Texto',o.emo?['Estilo','Animación']:['Texto','Fuente','Estilo','Plantillas','Animación'],cur,tb=>{
   if(tb==='Texto')return[`<textarea id="tx">${esc(o.text)}</textarea>`+slider('ts','Tamaño',20,400,1,Math.round(o.size))+chips([['left','Izquierda'],['center','Centro'],['right','Derecha']],o.al||'center','al'),r=>{const tx=r.querySelector('#tx');tx.oninput=()=>{o.text=tx.value||' ';dirty=true;renderTL()};tx.onchange=()=>commit();live(r,'ts',v=>o.size=v);r.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{o.al=b.dataset.al;commit();textSheet('Texto')})}];
-  if(tb==='Fuente')return[`<div class="chips wrap">${F.map(([f,w])=>`<button class="ch${o.font===f?' on':''}" data-font="${esc(f)}" data-w="${w}" style="font-family:'${esc(f)}';font-weight:${w}">${esc(f)}</button>`).join('')}<button class="ch" id="upf">+ Subir fuente</button></div>`,r=>{r.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{o.font=b.dataset.font;o.w=+b.dataset.w;commit();textSheet('Fuente')});r.querySelector('#upf').onclick=()=>$('#fF').click()}];
+  if(tb==='Fuente'){const cats=['Mías','Gordas','Elegantes','Manuscritas','Populares','Subidas'];const fc=textSheet.fc||'Mías';const L=fc==='Subidas'?fonts.map(f=>[f,400]):FONTS.filter(x=>x[2]===fc);
+    return[`<div class="chips">${cats.map(c=>`<button class="ch${c===fc?' on':''}" data-fc="${c}">${c}</button>`).join('')}</div><div class="chips wrap">${L.map(([f,w])=>`<button class="ch${o.font===f&&(o.w||400)==w?' on':''}" data-font="${esc(f)}" data-w="${w}" style="font-family:'${esc(f)}';font-weight:${w};font-size:17px">${esc(f==='Kalam'&&w==700?'Kalam (karaoke)':f)}</button>`).join('')||'<p class="note">Aún no has subido fuentes.</p>'}<button class="ch" id="upf">+ Subir fuente</button></div>`,r=>{r.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{textSheet.fc=b.dataset.fc;textSheet('Fuente')});r.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{o.font=b.dataset.font;o.w=+b.dataset.w;try{document.fonts.load(`${o.w} 60px "${o.font}"`).then(()=>dirty=true)}catch(e){}commit();textSheet('Fuente')});r.querySelector('#upf').onclick=()=>$('#fF').click()}]}
   if(tb==='Plantillas')return[`<div class="chips wrap">${TPL.map(([n,s],i)=>`<button class="tile" data-tp="${i}" style="font-family:'${s.font}';font-weight:${s.w};color:${s.col};background:${s.bgc&&s.bga>60?s.bgc:'#26262a'};text-shadow:${s.stk?`0 0 2px ${s.stk},0 0 2px ${s.stk}`:s.glow?`0 0 8px ${s.glow}`:'none'};font-size:15px"><i style="font-size:20px">Aa</i><span style="font-family:Inter;font-weight:600;font-size:11px;color:#fff;text-shadow:none">${n}</span></button>`).join('')}</div>`,r=>r.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{const s=TPL[+b.dataset.tp][1];Object.assign(o,{stk:'',bgc:'',glow:'',kar:0,shd:0,ls:0,shc:'#000000',shb:18,sho:4},s);commit();textSheet('Plantillas')})];
   if(tb==='Estilo')return[`<div class="sub">Color</div>`+swatch('col',COLS,o.col)+`<div class="sub">Contorno</div>`+swatch('stk',COLS,o.stk,'Sin contorno')+(o.stk?slider('stw','Grosor',2,40,1,o.stw??10):'')+
     `<div class="sub">Fondo</div>`+swatch('bgc',COLS,o.bgc,'Sin fondo')+(o.bgc?slider('bga','Opacidad',10,100,1,o.bga??80,v=>v+'%')+slider('bgr','Redondeo',0,100,1,o.bgr??20):'')+

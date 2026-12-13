@@ -162,6 +162,11 @@ textarea{width:100%;min-height:70px;background:var(--p2);color:var(--ink);border
 #home h1{font-size:28px;margin:6px 0 16px}
 #hnew{width:100%;height:96px;border-radius:16px;background:linear-gradient(135deg,#1f1f22,#2b2b30);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:22px}
 #hnew span{width:40px;height:40px;border-radius:12px;background:#fff;color:#000;display:grid;place-items:center;font-size:26px}
+#hcont .cont{width:100%;display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px;background:#1a1a1c;margin-bottom:14px;text-align:left}
+#hcont .th{width:64px;height:86px;border-radius:10px;background:#2a2a2e center/cover no-repeat;flex:none}
+#hcont span{display:flex;flex-direction:column;gap:3px}#hcont span:nth-child(2){flex:1}
+#hcont b{font-size:17px}
+#hcont small{font-size:12px;color:var(--mut)}
 #hlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .pc{display:flex;flex-direction:column;gap:6px;text-align:left}
 .pc .th{position:relative;aspect-ratio:3/4;border-radius:12px;background:#1a1a1c center/cover no-repeat;overflow:hidden}
@@ -174,7 +179,7 @@ textarea{width:100%;min-height:70px;background:var(--p2);color:var(--ink);border
 #dlg>div{width:min(360px,100%);background:var(--p1);border-radius:16px;padding:18px}
 #dlg input{width:100%;height:44px;border-radius:10px;border:0;background:var(--p2);color:var(--ink);padding:0 12px;margin:10px 0;-webkit-user-select:text;user-select:text}
 </style>
-<div id="home"><h1>Proyectos</h1><button id="hnew"><span>+</span>Nuevo proyecto</button><div id="hlist"></div><p class="note" id="hempty" style="display:none">Aún no tienes proyectos. Toca "Nuevo proyecto" para empezar.</p></div>
+<div id="home"><h1>Proyectos</h1><div id="hcont"></div><button id="hnew"><span>+</span>Nuevo proyecto</button><div id="hlist"></div><p class="note" id="hempty" style="display:none">Aún no tienes proyectos. Toca "Nuevo proyecto" para empezar.</p></div>
 <div id="dlg"><div id="dlgb"></div></div>
 <div id="sh"><div id="shh"><b id="sht"></b><button id="shx">Hecho</button></div><div id="shb"></div></div>
 <div id="toast"></div>
@@ -276,9 +281,12 @@ function refsOf(st){const u=new Set();if(st)for(const k of ['clips','ovs','auds'
 async function allRefs(){const u=new Set();for(const pr of PROJ){if(pr.id===PID){for(const x of used())u.add(x);continue}const j=await kvGet('p:'+pr.id);if(j)try{for(const x of refsOf(JSON.parse(j)))u.add(x)}catch(e){}}return u}
 function unloadAll(){pause();for(const id in M){const m=M[id];try{m.el.pause&&m.el.pause();m.el.removeAttribute&&m.el.removeAttribute('src');m.el.remove&&m.el.remove();URL.revokeObjectURL(m.url)}catch(e){}delete M[id]}for(const k in EL){try{EL[k].pause();EL[k].remove()}catch(e){}delete EL[k]}for(const k in SNV){try{SNV[k].remove()}catch(e){}delete SNV[k]}for(const k in SNAP)delete SNAP[k];for(const k in REV)delete REV[k]}
 const fmtDate=ms=>{const d=new Date(ms);return d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-function showHome(){if(PID){clearTimeout(svT);put('kv','p:'+PID,JSON.stringify(S));const pr=PROJ.find(x=>x.id===PID);if(pr){pr.updated=Date.now();pr.dur=total();if(S.clips.length||S.ovs.length)pr.thumb=thumbOf()}put('kv','projects',JSON.stringify(PROJ))}
+function saveNow(){if(!PID)return;clearTimeout(svT);put('kv','p:'+PID,JSON.stringify(S));const pr=PROJ.find(x=>x.id===PID);if(pr){pr.updated=Date.now();pr.dur=total();if(S.clips.length||S.ovs.length)pr.thumb=thumbOf()}put('kv','projects',JSON.stringify(PROJ))}
+let LAST=null;
+function showHome(){if(PID){saveNow();LAST=PID}
   pause();closeSheet();PROJ.sort((a,b)=>b.updated-a.updated);
-  $('#hlist').innerHTML=PROJ.map(pr=>`<div class="pc"><button class="th" data-open="${pr.id}" style="background-image:${pr.thumb?`url(${pr.thumb})`:'none'}" aria-label="Abrir ${esc(pr.name)}"><span class="du">${fmt(pr.dur||0).replace('.0','')}</span></button><button class="mn" data-menu="${pr.id}" aria-label="Opciones" style="position:relative;margin-top:-44px;align-self:flex-end;margin-right:4px">⋯</button><b>${esc(pr.name)}</b><small>${fmtDate(pr.updated)}</small></div>`).join('');
+  const lp=PROJ.find(x=>x.id===LAST)||PROJ[0];$('#hcont').innerHTML=lp?`<button class="cont" data-open="${lp.id}"><span class="th" style="background-image:${lp.thumb?`url(${lp.thumb})`:'none'}"></span><span><small>Seguir con</small><b>${esc(lp.name)}</b><small>${fmt(lp.dur||0).replace('.0','')} · ${fmtDate(lp.updated)}</small></span><span style="font-size:22px">›</span></button>`:'';
+  $('#hlist').innerHTML=PROJ.map(pr=>`<div class="pc"><div style="position:relative"><button class="th" data-open="${pr.id}" style="width:100%;display:block;background-image:${pr.thumb?`url(${pr.thumb})`:'none'}" aria-label="Abrir ${esc(pr.name)}"><span class="du">${fmt(pr.dur||0).replace('.0','')}</span></button><button class="mn" data-menu="${pr.id}" aria-label="Opciones">⋯</button></div><b>${esc(pr.name)}</b><small>${fmtDate(pr.updated)}</small></div>`).join('');
   $('#hempty').style.display=PROJ.length?'none':'block';$('#home').classList.add('op')}
 async function openProject(id){unloadAll();const j=await kvGet('p:'+id);let st=S0();if(j)try{st={...S0(),...migrate(JSON.parse(j))}}catch(e){}
   toast('Abriendo…');for(const sid of refsOf(st)){const f=await fileGet(sid);if(!f)continue;const m=await mkMedia(asBlob(f),sid,f.name,f.kind);if(m.type==='video')thumbs(m)}
@@ -295,6 +303,7 @@ function projMenu(id){const pr=PROJ.find(x=>x.id===id);if(!pr)return;dlg(`<b>${e
   r.querySelector('#pmD').onclick=async()=>{const j=await kvGet('p:'+id);const n={...pr,id:uid(),name:pr.name+' (copia)',updated:Date.now()};PROJ.push(n);await put('kv','p:'+n.id,j||JSON.stringify(S0()));await put('kv','projects',JSON.stringify(PROJ));closeDlg();showHome()};
   r.querySelector('#pmX').onclick=()=>dlg(`<b>¿Eliminar "${esc(pr.name)}"?</b><p class="note">No se puede deshacer. Tus vídeos originales del carrete no se tocan.</p><div style="display:flex;gap:8px"><button class="wide" id="xc">Cancelar</button><button class="wide" id="xo" style="background:#ff3b30;color:#fff">Eliminar</button></div>`,r2=>{r2.querySelector('#xc').onclick=closeDlg;r2.querySelector('#xo').onclick=async()=>{PROJ=PROJ.filter(x=>x.id!==id);await kvDel('p:'+id);await put('kv','projects',JSON.stringify(PROJ));if(PID===id){unloadAll();PID=null;S=S0()}closeDlg();showHome();gcFiles()}})})}
 $('#hnew').onclick=newProject;
+$('#hcont').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)openProject(o.dataset.open)});
 $('#hlist').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){openProject(o.dataset.open);return}const m=e.target.closest('[data-menu]');if(m)projMenu(m.dataset.menu)});
 $('#homeB').onclick=()=>showHome();$('#pname').onclick=()=>PID&&renameDlg(PID);
 function migrate(s){
@@ -934,7 +943,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('textarea,input'))re
   if(e.code==='Space'){e.preventDefault();playing?pause():play()}else if((e.key==='Delete'||e.key==='Backspace')&&sel)act('del');else if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();$(e.shiftKey?'#redo':'#undo').click()}else if((e.ctrlKey||e.metaKey)&&k==='b'&&sel){e.preventDefault();split()}else if((e.ctrlKey||e.metaKey)&&k==='d'&&sel){e.preventDefault();act('dup')}
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){t=clamp(t+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30),0,total());setScroll();sync();dirty=true;showTime();kfState()}else if(k==='escape'){closeSheet()}});
 new ResizeObserver(()=>renderTL()).observe(sc);
-const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e&&!e.paused)e.pause()};document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});window.addEventListener('pagehide',hush);
+const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e&&!e.paused)e.pause()};let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();saveNow();hidAt=Date.now()}else if(hidAt&&Date.now()-hidAt>60000&&!exporting&&PID&&!$('#home').classList.contains('op'))showHome()});window.addEventListener('pagehide',()=>{hush();saveNow()});
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
@@ -944,7 +953,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.tes
 
 (async()=>{
   try{for(const[id,f]of await all('files'))if(f.kind==='font')await addFont(asBlob(f),id,f.name.replace(/\.[^.]+$/,''));
-    const pj=await kvGet('projects');PROJ=pj?JSON.parse(pj):[];
+    const pj=await kvGet('projects');PROJ=pj?JSON.parse(pj):[];LAST=await kvGet('last');
     if(!pj){const old=await kvGet('project');if(old){const st=migrate(JSON.parse(old));if((st.clips||[]).length||(st.texts||[]).length||(st.auds||[]).length){const pr={id:uid(),name:'Proyecto 1',updated:Date.now(),dur:0,thumb:''};PROJ.push(pr);await put('kv','p:'+pr.id,JSON.stringify(st))}kvDel('project')}await put('kv','projects',JSON.stringify(PROJ))}
   }catch(e){console.warn(e)}
   [W,H]=dims(720);hist=[JSON.stringify(S)];hi=0;ui();showHome();gcFiles();

@@ -879,7 +879,7 @@ async function pcmOf(m){if(PCM[m.id])return PCM[m.id];actx();const ab=await m.bl
 async function silenceCut(c){const m=M[c.src];if(!m||m.type!=='video')return -1;if(c.speed!==1||c.curve||c.rev)return -2;
   const{x,sr}=await pcmOf(m);const W=Math.round(sr*.02);const a0=Math.floor(c.in*sr/W),a1=Math.floor(c.out*sr/W);const thr=Math.pow(10,SIL.th/20);
   const q=[];for(let i=a0;i<a1;i++){let s=0;const b=i*W;for(let j=0;j<W&&b+j<x.length;j++)s+=x[b+j]*x[b+j];q.push(Math.sqrt(s/W)<thr)}
-  const cuts=[];let i=0;while(i<q.length){if(!q[i]){i++;continue}let j=i;while(j<q.length&&q[j])j++;const A=c.in+i*.02,B=c.in+j*.02;if(B-A>=SIL.ms){const a=A+SIL.mg,b=B-SIL.mg;if(b-a>=.08)cuts.push([Math.max(a,c.in),Math.min(b,c.out)])}i=j}
+  const cuts=[];let i=0;while(i<q.length){if(!q[i]){i++;continue}let j=i;while(j<q.length&&q[j])j++;const A=c.in+i*.02,B=c.in+j*.02;if(B-A>=SIL.ms){const a=i===0?c.in:A+SIL.mg,b=j>=q.length?c.out:B-SIL.mg;if(b-a>=.08)cuts.push([Math.max(a,c.in),Math.min(b,c.out)])}i=j}
   if(!cuts.length)return 0;const parts=[];let p=c.in;for(const[a,b]of cuts){if(a-p>=.08)parts.push([p,a]);p=b}if(c.out-p>=.08)parts.push([p,c.out]);
   if(!parts.length)return 0;const idx=S.clips.indexOf(c);const tr=c.trans;const news=parts.map((pp,k)=>{const n=k===0?c:clone(c);if(k)n.id=uid();n.in=pp[0];n.out=pp[1];n.kf=[];n.trans=k===parts.length-1?tr:null;return n});
   S.clips.splice(idx,1,...news);lay();return cuts.reduce((s,[a,b])=>s+b-a,0)}

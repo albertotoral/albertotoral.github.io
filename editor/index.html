@@ -941,7 +941,7 @@ async function asrPipe(q,onp){if(ASR[q])return ASR[q];let T;try{T=await import('
 async function pcmAt(m,from,len,sr){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
   const buf=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
   from=Math.max(0,Math.min(from,buf.duration-.5));len=Math.max(.5,Math.min(len,buf.duration-from));const oc=new OfflineAudioContext(1,Math.ceil(len*sr),sr);const s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0,from,len);return{x:(await oc.startRendering()).getChannelData(0),from}}
-const JUNK=/amara\.org|suscr[ií]b|gracias por ver|subt[ií]tulos (realizados|por)/i;
+const JUNK=/amara\s*\.?\s*org|suscr[ií]b|gracias por (ver|vuestra)|subt[ií]tulos (realizados|por|de la comunidad)|comunidad de amara|www\.\w+/i;
 function wordsToLines(W){const L=[];let cur=null;
   for(const w of W){const tx=w.text.trim();if(!tx)continue;const brk=!cur||w.s-cur.e>.6||cur.w.length>=7||(cur.txt+' '+tx).length>34||/[.!?¿¡]$/.test(cur.w[cur.w.length-1][0])||(cur.w.length>=3&&/[,;:]$/.test(cur.w[cur.w.length-1][0]));
     if(brk){cur={s:w.s,e:w.e,w:[],txt:''};L.push(cur)}cur.w.push([tx,w.s]);cur.e=w.e;cur.txt+=(cur.txt?' ':'')+tx}

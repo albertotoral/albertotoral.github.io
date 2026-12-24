@@ -397,7 +397,7 @@ async function thumbs(m){await new Promise(r=>setTimeout(r,2500));try{const v=do
 function scrubFrame(m,st){if(!m.sf||!m.sf.length)return null;let i=clamp(Math.round(st/m.sfStep),0,m.sf.length-1),j=-1;for(let d=0;d<40;d++){if(m.sf[i-d]){j=i-d;break}if(m.sf[i+d]){j=i+d;break}}if(j<0)return null;
   if(m.sfCi===j&&m.sfBm)return m.sfBm;if(m.sfWant!==j){m.sfWant=j;createImageBitmap(m.sf[j]).then(bm=>{if(m.sfWant===j){if(m.sfBm&&m.sfBm.close)m.sfBm.close();m.sfBm=bm;m.sfCi=j;dirty=true}else if(bm.close)bm.close()}).catch(()=>{})}return m.sfBm||null}
 function kindOf(f){return f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':/\.(mp4|mov|m4v|webm)$/i.test(f.name)?'video':/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name)?'image':'audio'}
-async function newMedia(f,forceAudio){const id=uid();const k=kindOf(f);const m=await mkMedia(f,id,f.name,forceAudio&&k!=='video'?'audio':k);put('files',id,{name:f.name,kind:m.type,blob:f});if(m.type==='video')thumbs(m);return m}
+async function newMedia(f,forceAudio){const id=uid();const k=kindOf(f);const m=await mkMedia(f,id,f.name,forceAudio&&k!=='video'?'audio':k);put('files',id,{name:f.name,kind:m.type,blob:f});if(m.type==='audio'&&!m.dur){try{actx();const b=await ctx.decodeAudioData(await f.arrayBuffer());m.dur=b.duration}catch(e){}}if(m.type==='video')thumbs(m);return m}
 function clipFromMedia(m){const c=defClip(m.id);if(m.type==='image'){c.in=100;c.out=103}else{c.out=m.dur||1}return c}
 async function addFiles(files,target){
   actx();toast('Cargando…');let added=0;
@@ -555,12 +555,13 @@ function draw(){
   for(const o of S.ovs){const d=cdur(o),lt=t-o.start;if(lt<0||lt>d)continue;const m=M[o.src];if(!m)continue;const st=srcAt(o,lt);const e=m.type==='video'&&!o.rev?EL[o.id]||mkEl(o.id,o.src,true):null;const src=mediaSrc(o,st,e);if(!src)continue;const P=params(o,m,lt,d,null,false);layer(src,m.w,m.h,P);oBox.push({id:o.id,x:P.cx-P.dw/2,y:P.cy-P.dh/2,w:P.dw,h:P.dh})}
   const U={zm:1};let any=false;
   for(const f of S.fx){const lt=t-f.start;if(lt<0||lt>f.dur)continue;any=true;const a=(f.int??60)/100;switch(f.type){
-    case'zoom':U.zm*=1+a*.3*Math.exp(-lt*7);break;case'pulso':U.zm*=1+a*.12*Math.exp(-(lt%.5)*9);break;case'zoomlento':U.zm*=1+a*.25*lt/f.dur;break;
+    case'zoom':U.zm*=1+a*.3*Math.exp(-lt*7);if(f.cx!=null){U.fcx=f.cx;U.fcy=f.cy}break;case'pulso':U.zm*=1+a*.12*Math.exp(-(lt%.5)*9);break;case'zoomlento':U.zm*=1+a*.25*lt/f.dur;break;
     case'temblor':U.ox=(U.ox||0)+Math.sin(lt*61)*.012*a;U.oy=(U.oy||0)+Math.cos(lt*53)*.012*a;U.zm*=1+.03*a;break;case'flash':U.fl=(U.fl||0)+a*Math.exp(-lt*8);break;case'estrobo':U.fl=(U.fl||0)+(Math.sin(lt*Math.PI*10)>.6?a*.8:0);break;
     case'desenfoque':U.bl=Math.max(U.bl||0,a*6);break;case'rgb':U.rgb=Math.max(U.rgb||0,a*14*K*2);break;case'vhs':U.rgb=Math.max(U.rgb||0,5*a);U.gr=Math.max(U.gr||0,.18*a);U.sl=.15*a;U.vg=Math.max(U.vg||0,.3*a);break;case'grano':U.gr=Math.max(U.gr||0,.25*a);break;
     case'byn':U.bw=a;break;case'vineta':U.vg=Math.max(U.vg||0,a);break;case'pixel':U.px=Math.max(U.px||0,4+a*40);break;case'espejo':U.mr=1;break;case'negativo':U.ng=a;break;case'oscuro':U.dk=a*.6;break;
     case'luz':U.lk=Math.max(U.lk||0,a*.7);U.lkp=lt*.12;break;case'ondas':U.wv=a*.012;break;case'brillo':U.glw=a*1.1;break;case'movimiento':U.mb=a*16*K*2;break;
     case'latido':{const b=Math.max(0,Math.sin(lt*Math.PI*2.4))**6;U.zm*=1+a*.07*b;U.vg=Math.max(U.vg||0,a*.5*b);break}case'mano':U.ox=(U.ox||0)+(Math.sin(lt*1.3)*.006+Math.sin(lt*3.1)*.003)*a;U.oy=(U.oy||0)+Math.cos(lt*1.1)*.006*a;U.zm*=1+.03*a;break;case'rebote':U.zm*=1+a*.2*Math.abs(Math.sin(lt*Math.PI*2))*Math.exp(-lt*1.5);break}}
+  if(U.fcx!=null&&U.zm>1){const kk=1-1/U.zm;U.ox=(U.ox||0)+(U.fcx-.5)*kk;U.oy=(U.oy||0)+FACE_SGN*(U.fcy-.5)*kk}
   if(tPost){any=true;for(const k in tPost){if(k==='ox'||k==='oy')U[k]=(U[k]||0)+tPost[k];else U[k]=Math.max(U[k]||0,tPost[k])}}
   if(any)postFx(U);
   tBox.length=0;for(const x of S.texts){if(t<x.start||t>x.start+x.dur)continue;drawText(x)}
@@ -694,7 +695,7 @@ function ui(){
     else if(menu==='audio')h=BACK()+T('audio','Sonidos','mus')+T('sfx','Efectos de sonido','sfx')+T('extracted','Extraído','ext')+T('record','Grabar','rec');
     else if(menu==='text')h=BACK()+T('text','Añadir texto','add')+T('ttpl','Plantillas de texto','tpl')+T('captions','Subtítulos','cap')+T('lyrics','Letra (karaoke)','kar')+T('font','Subir fuente','fnt')}
   else{h=BACK();
-    if(sel.k==='clip'||sel.k==='ov'){h+=T('split','Dividir','spl')+T('speed','Velocidad','spd')+T('anim','Animación','ani')+T('del','Eliminar','del','red')+(M[o.src]&&M[o.src].type==='video'?T('vol','Volumen','vol')+T('extr','Extraer audio','ext')+T('voice','Voz','voz')+T('noise','Reducir ruido','nz'):'')+T('filt','Filtros','fil')+T('adj','Ajustar','adj')+(sel.k==='ov'?T('blend','Modo de fusión','bld'):'')+T('mask','Máscara','msk')+T('chroma','Croma','chr')+T('crop','Recortar','crp')+T('opac','Opacidad','opa')+T('repl','Reemplazar','rep')+T('dup','Duplicar','dup')+T('freeze','Congelar','frz')+(M[o.src]&&M[o.src].type==='video'?T('rev','Invertir','rev'):'')+T('rot','Rotar','rot')+T('mir','Espejo','mir');if(sel.k==='clip')h+=T('ml','Mover','lft')+T('mr','Mover','rgt')}
+    if(sel.k==='clip'||sel.k==='ov'){h+=T('split','Dividir','spl')+T('speed','Velocidad','spd')+T('anim','Animación','ani')+T('del','Eliminar','del','red')+(M[o.src]&&M[o.src].type==='video'?T('vol','Volumen','vol')+T('extr','Extraer audio','ext')+T('voice','Voz','voz')+T('noise','Reducir ruido','nz')+(sel.k==='clip'?T('silence','Quitar silencios','nz'):''):'')+T('filt','Filtros','fil')+T('adj','Ajustar','adj')+(sel.k==='ov'?T('blend','Modo de fusión','bld'):'')+T('mask','Máscara','msk')+T('chroma','Croma','chr')+T('crop','Recortar','crp')+T('opac','Opacidad','opa')+T('repl','Reemplazar','rep')+T('dup','Duplicar','dup')+T('freeze','Congelar','frz')+(M[o.src]&&M[o.src].type==='video'?T('rev','Invertir','rev'):'')+T('rot','Rotar','rot')+T('mir','Espejo','mir');if(sel.k==='clip')h+=T('ml','Mover','lft')+T('mr','Mover','rgt')}
     else if(sel.k==='text')h+=T('tedit','Editar','txt')+T('tstyle','Estilo','fnt')+T('tanim','Animación','ani')+T('tkar','Karaoke','kar')+(selObj()&&selObj().cap?T('tcap','Subtítulos','txt'):'')+T('split','Dividir','spl')+T('dup','Copiar','dup')+T('del','Eliminar','del','red');
     else if(sel.k==='aud')h+=T('avol','Volumen','vol')+T('afade','Fundido','fad')+T('split','Dividir','spl')+T('beats','Ritmo','bea')+T('voice','Voz','voz')+T('noise','Reducir ruido','nz')+T('dup','Duplicar','dup')+T('del','Eliminar','del','red');
     else if(sel.k==='fx')h+=T('fxchg','Cambiar efecto','chg')+T('fxint','Ajustar','adj')+T('split','Dividir','spl')+T('dup','Duplicar','dup')+T('del','Eliminar','del','red')}
@@ -711,7 +712,7 @@ function act(a){const o=selObj();if(playing)pause();
   case'm_audio':menu='audio';ui();break;case'm_text':menu='text';ui();break;
   case'audio':$('#fA').click();break;
   case'extracted':toast('Elige un vídeo: se añade solo su sonido');$('#fA').click();break;
-  case'record':sheet('Grabar','<p class="note">Desde esta pantalla el navegador no deja usar el micrófono. Graba la voz con la app de Notas de voz y añádela con Audio → Sonidos.</p>');break;
+  case'record':recSheet();break;case'silence':silSheet();break;
   case'sfx':sfxSheet();break;
   case'text':{const x=defText();x.start=t;S.texts.push(x);sel={k:'text',id:x.id};commit();textSheet('Texto');break}
   case'ttpl':{const x=defText();x.start=t;S.texts.push(x);sel={k:'text',id:x.id};commit();textSheet('Plantillas');break}
@@ -846,15 +847,57 @@ function stickerSheet(){sheet('Stickers',`<div class="chips wrap" style="gap:2px
   r.querySelector('#stimg').onclick=()=>{pickTarget='sticker';$('#fO').click()}})}
 function fxSheet(o,cur='Tendencias'){tabs(o?'Cambiar efecto':'Efectos de vídeo',['Tendencias','Todos'],cur,tb=>{const L=tb==='Tendencias'?FX_TOP.map(k=>FX.find(f=>f[0]===k)):FX;
   return[`<div class="chips wrap">${L.map(([v,l,i])=>`<button class="tile${o&&o.type===v?' on':''}" data-fx="${v}"><i>${i}</i>${esc(l)}</button>`).join('')}</div><p class="note">El efecto se pone como una capa morada en la línea de tiempo; alárgala o córtala como quieras.</p>`,r=>r.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{if(o){o.type=b.dataset.fx}else{const f={id:uid(),type:b.dataset.fx,start:t,dur:['zoom','flash','rebote'].includes(b.dataset.fx)?1:3,int:60};S.fx.push(f);sel={k:'fx',id:f.id}}commit();closeSheet();t=selObj().start;setScroll();play()})]})}
-function fxIntSheet(){const o=selObj();sheet('Ajustar efecto',slider('fxi','Intensidad',0,100,1,o.int??60,v=>v+'%'),r=>live(r,'fxi',v=>o.int=v,v=>v+'%'))}
-let beatEvery=1;
+function fxIntSheet(){const o=selObj();sheet('Ajustar efecto',slider('fxi','Intensidad',0,100,1,o.int??60,v=>v+'%')+(o.type==='zoom'?`<button class="wide pr" id="fxf">🙂 Centrar el zoom en la cara</button>${o.cx!=null?'<button class="wide" id="fxc">Volver al centro</button>':''}`:''),r=>{live(r,'fxi',v=>o.int=v,v=>v+'%');
+  const a=r.querySelector('#fxf');if(a)a.onclick=async()=>{toast('Buscando la cara…');const c=await faceAt(o.start+.02);if(!c)return toast('No veo ninguna cara en ese momento');o.cx=+c.x.toFixed(3);o.cy=+c.y.toFixed(3);commit();fxIntSheet();toast('Zoom centrado en la cara')};
+  const b=r.querySelector('#fxc');if(b)b.onclick=()=>{delete o.cx;delete o.cy;commit();fxIntSheet()}})}
+
+/* ===== cara: detector gratis en el navegador (FaceDetector del sistema o MediaPipe BlazeFace en ./mp) ===== */
+const FACE_SGN=1;let FD=null,FDfail=false;
+async function faceFinder(){if(FD)return FD;if(FDfail)return null;
+  try{if(window.FaceDetector){const d=new FaceDetector({fastMode:true,maxDetectedFaces:4});await d.detect(document.createElement('canvas')).catch(()=>{});FD=async c=>(await d.detect(c)).map(f=>({x:f.boundingBox.x,y:f.boundingBox.y,w:f.boundingBox.width,h:f.boundingBox.height}));return FD}}catch(e){}
+  try{const T=await import('./mp/vision_bundle.mjs');const fs=await T.FilesetResolver.forVisionTasks('./mp');const det=await T.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'./mp/blaze_face_short_range.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.35});
+    FD=async c=>det.detect(c).detections.map(d=>({x:d.boundingBox.originX,y:d.boundingBox.originY,w:d.boundingBox.width,h:d.boundingBox.height}));return FD}catch(e){console.warn('cara',e);FDfail=true;return null}}
+async function faceOnCanvas(){const fd=await faceFinder();if(!fd)return null;const L=await fd(cv);if(!L.length)return null;L.sort((a,b)=>b.w*b.h-a.w*a.h);const f=L[0];return{x:clamp((f.x+f.w/2)/cv.width,.1,.9),y:clamp((f.y+f.h/2)/cv.height,.1,.9)}}
+async function faceAt(T){const t1=t;t=T;setScroll();sync();dirty=true;await new Promise(r=>setTimeout(r,420));draw();const r=await faceOnCanvas();t=t1;setScroll();sync();dirty=true;return r}
+
+/* ===== grabar voz ===== */
+let RECS=null;
+function recSheet(){sheet('Grabar voz',`<p class="note" style="margin-top:0">Empieza desde donde está la línea blanca y el vídeo se va reproduciendo mientras hablas (mejor con auriculares). Se queda como pista de audio.</p><button class="wide pr" id="rgo">${RECS?'⏹ Parar y guardar':'🎙 Empezar a grabar'}</button><p class="note" id="rst">${RECS?'Grabando…':''}</p>`,r=>{r.querySelector('#rgo').onclick=toggleRec})}
+async function toggleRec(){if(RECS){RECS.mr.stop();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador no deja usar el micrófono');
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){return toast('Sin permiso para el micrófono. Actívalo en los ajustes del navegador')}
+  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(x=>window.MediaRecorder&&MediaRecorder.isTypeSupported(x))||'';
+  const mr=new MediaRecorder(st,mime?{mimeType:mime}:{});const ch=[];const t0=t;const w=performance.now();
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+  mr.onstop=async()=>{clearInterval(RECS.iv);st.getTracks().forEach(x=>x.stop());RECS=null;pause();const ty=mr.mimeType||mime||'audio/webm';const ext=ty.includes('mp4')?'m4a':'webm';
+    const f=new File([new Blob(ch,{type:ty})],'Voz grabada.'+ext,{type:ty});t=t0;const m=await newMedia(f,true);if(!m.dur){toast('No se oyó nada');return}const a=addAudItem(m,'Voz grabada');a.start=t0;commit();closeSheet();toast('Voz añadida ('+(m.dur).toFixed(1)+' s)')};
+  mr.start(250);RECS={mr,iv:setInterval(()=>{const e=$('#rst');if(e)e.textContent='Grabando… '+((performance.now()-w)/1000).toFixed(1)+' s'},200)};if(total())play();recSheet()}
+
+/* ===== quitar silencios ===== */
+const SIL={th:-40,mg:.12,ms:.4};const PCM={};
+async function pcmOf(m){if(PCM[m.id])return PCM[m.id];actx();const ab=await m.blob.arrayBuffer();const buf=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});const L=buf.getChannelData(0);const sr=buf.sampleRate;return PCM[m.id]={x:L,sr}}
+async function silenceCut(c){const m=M[c.src];if(!m||m.type!=='video')return -1;if(c.speed!==1||c.curve||c.rev)return -2;
+  const{x,sr}=await pcmOf(m);const W=Math.round(sr*.02);const a0=Math.floor(c.in*sr/W),a1=Math.floor(c.out*sr/W);const thr=Math.pow(10,SIL.th/20);
+  const q=[];for(let i=a0;i<a1;i++){let s=0;const b=i*W;for(let j=0;j<W&&b+j<x.length;j++)s+=x[b+j]*x[b+j];q.push(Math.sqrt(s/W)<thr)}
+  const cuts=[];let i=0;while(i<q.length){if(!q[i]){i++;continue}let j=i;while(j<q.length&&q[j])j++;const A=c.in+i*.02,B=c.in+j*.02;if(B-A>=SIL.ms){const a=A+SIL.mg,b=B-SIL.mg;if(b-a>=.08)cuts.push([Math.max(a,c.in),Math.min(b,c.out)])}i=j}
+  if(!cuts.length)return 0;const parts=[];let p=c.in;for(const[a,b]of cuts){if(a-p>=.08)parts.push([p,a]);p=b}if(c.out-p>=.08)parts.push([p,c.out]);
+  if(!parts.length)return 0;const idx=S.clips.indexOf(c);const tr=c.trans;const news=parts.map((pp,k)=>{const n=k===0?c:clone(c);if(k)n.id=uid();n.in=pp[0];n.out=pp[1];n.kf=[];n.trans=k===parts.length-1?tr:null;return n});
+  S.clips.splice(idx,1,...news);lay();return cuts.reduce((s,[a,b])=>s+b-a,0)}
+function silSheet(){const o=selObj();sheet('Quitar silencios',`<p class="note" style="margin-top:0">Corta los tramos en los que nadie habla. Sube el umbral si se queda ruido de fondo; el margen deja un poquito de aire para no comerse palabras.</p>`+slider('sth','Umbral de silencio',-60,-20,1,SIL.th,v=>v+' dB')+slider('smg','Margen',0,.4,.01,SIL.mg,v=>v.toFixed(2)+' s')+slider('sms','Silencio mínimo',.2,2,.05,SIL.ms,v=>v.toFixed(2)+' s')+`<button class="wide pr" id="sgo">✂️ Quitar silencios de este clip</button><button class="wide" id="sall">Quitar de todos los clips</button><p class="note">Solo clips a velocidad normal. Se deshace con ↶.</p>`,r=>{
+  live(r,'sth',v=>SIL.th=v,v=>v+' dB');live(r,'smg',v=>SIL.mg=v,v=>v.toFixed(2)+' s');live(r,'sms',v=>SIL.ms=v,v=>v.toFixed(2)+' s');
+  const run=async L=>{toast('Escuchando…');let tot=0,bad=0;for(const c of L){let x;try{x=await silenceCut(c)}catch(e){console.error(e);x=-3}if(x<0)bad++;else tot+=x}commit();closeSheet();toast(tot>0?'Quitados '+tot.toFixed(1)+' s de silencio':bad?'Este clip no se puede analizar (¿sin sonido o con velocidad?)':'No he encontrado silencios con esos ajustes')};
+  r.querySelector('#sgo').onclick=()=>run([o]);r.querySelector('#sall').onclick=()=>run([...S.clips])})}
+let beatEvery=1,beatFace=1;
 function beatTimes(o){const B=(o.beats||[]).filter(b=>b>=o.in&&b<=o.out).map(b=>o.start+b-o.in);return B.filter((_,i)=>i%beatEvery===0)}
 function beatCut(o){if(!(o.beats||[]).length)return -1;let n=0;for(const T of beatTimes(o)){lay();const c=S.clips.find(c=>T>c.start+.2&&T<c.start+cdur(c)-.2);if(!c)continue;const lt=T-c.start;const sA=srcAt({...c,rev:0},lt);const nc=clone(c);nc.id=uid();nc.in=sA;nc.kf=[];c.out=sA;c.trans=null;S.clips.splice(S.clips.indexOf(c)+1,0,nc);n++}lay();return n}
-function beatPum(o){if(!(o.beats||[]).length)return -1;let n=0;for(const T of beatTimes(o)){S.fx.push({id:uid(),type:'zoom',start:T,dur:.4,int:60});n++}return n}
-function beatSheet(){const o=selObj();sheet('Ritmo',`<p class="note" style="margin-top:0">Marca los golpes de la canción con puntos amarillos para cortar a tempo.</p><button class="wide pr" id="bdet">${o.beats&&o.beats.length?'Volver a detectar':'Detectar ritmo automáticamente'}</button><button class="wide" id="bman">Poner marca aquí (línea blanca)</button><button class="wide" id="bnext">Ir a la siguiente marca</button><button class="wide" id="bclr">Borrar marcas</button><div class="sub">Cortes rápidos con las marcas</div><div class="chips"><button class="ch${beatEvery===1?' on':''}" data-be="1">Cada golpe</button><button class="ch${beatEvery===2?' on':''}" data-be="2">Cada 2</button><button class="ch${beatEvery===4?' on':''}" data-be="4">Cada 4</button></div><button class="wide pr" id="bcut">✂️ Cortar el vídeo en los golpes</button><button class="wide pr" id="bpum">💥 Zoom «pum» en los golpes</button><p class="note">${(o.beats||[]).length} marcas. Se puede deshacer con ↶.</p>`,r=>{
+async function beatPum(o){if(!(o.beats||[]).length)return -1;let n=0,nf=0;const TT=beatTimes(o);let last=null;for(let i=0;i<TT.length;i++){const T=TT[i];const f={id:uid(),type:'zoom',start:T,dur:.4,int:60};
+  if(beatFace){toast('Buscando la cara… '+(i+1)+'/'+TT.length);let c=null;try{c=await faceAt(T+.02)}catch(e){}if(c){last=c;nf++}else c=last;if(c){f.cx=+c.x.toFixed(3);f.cy=+c.y.toFixed(3)}}
+  S.fx.push(f);n++}return[n,nf]}
+function beatSheet(){const o=selObj();sheet('Ritmo',`<p class="note" style="margin-top:0">Marca los golpes de la canción con puntos amarillos para cortar a tempo.</p><button class="wide pr" id="bdet">${o.beats&&o.beats.length?'Volver a detectar':'Detectar ritmo automáticamente'}</button><button class="wide" id="bman">Poner marca aquí (línea blanca)</button><button class="wide" id="bnext">Ir a la siguiente marca</button><button class="wide" id="bclr">Borrar marcas</button><div class="sub">Cortes rápidos con las marcas</div><div class="chips"><button class="ch${beatEvery===1?' on':''}" data-be="1">Cada golpe</button><button class="ch${beatEvery===2?' on':''}" data-be="2">Cada 2</button><button class="ch${beatEvery===4?' on':''}" data-be="4">Cada 4</button></div><button class="wide pr" id="bcut">✂️ Cortar el vídeo en los golpes</button><div class="chips"><button class="ch${beatFace?' on':''}" id="bface">${beatFace?'✓ El pum sigue la cara':'El pum va al centro'}</button></div><button class="wide pr" id="bpum">💥 Zoom «pum» en los golpes</button><p class="note">${(o.beats||[]).length} marcas. Se puede deshacer con ↶.</p>`,r=>{
   r.querySelectorAll('[data-be]').forEach(b=>b.onclick=()=>{beatEvery=+b.dataset.be;beatSheet()});
   r.querySelector('#bcut').onclick=()=>{const n=beatCut(o);if(n<0)return toast('Primero detecta o marca los golpes');commit();closeSheet();toast(n?n+' cortes hechos':'No había dónde cortar')};
-  r.querySelector('#bpum').onclick=()=>{const n=beatPum(o);if(n<0)return toast('Primero detecta o marca los golpes');commit();closeSheet();toast(n+' zooms «pum» puestos')};
+  r.querySelector('#bface').onclick=()=>{beatFace=beatFace?0:1;beatSheet()};
+  r.querySelector('#bpum').onclick=async()=>{const x=await beatPum(o);if(x<0)return toast('Primero detecta o marca los golpes');commit();closeSheet();toast(x[0]+' zooms «pum» puestos'+(beatFace?(x[1]?' (siguen la cara en '+x[1]+')':' (no he visto ninguna cara: van al centro)'):''))};
   r.querySelector('#bdet').onclick=async()=>{toast('Escuchando la canción…');try{o.beats=await detectBeats(M[o.src]);commit();toast(o.beats.length+' golpes encontrados');beatSheet()}catch(e){toast('No se pudo analizar este audio')}};
   r.querySelector('#bman').onclick=()=>{const b=o.in+(t-o.start);if(b<o.in||b>o.out)return toast('Pon la línea dentro del audio');o.beats=[...(o.beats||[]),+b.toFixed(3)].sort((a,b)=>a-b);commit();beatSheet()};
   r.querySelector('#bnext').onclick=()=>{const nb=(o.beats||[]).map(b=>o.start+b-o.in).find(x=>x>t+.02);if(nb!=null){t=nb;setScroll();sync();dirty=true;showTime()}};
@@ -1104,7 +1147,7 @@ const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
-if(location.hash==='#test')window.__ed={transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
+if(location.hash==='#test')window.__ed={faceAt,faceOnCanvas,silenceCut,SIL,toggleRec,cv,transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
 /* ================= arrancar ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 

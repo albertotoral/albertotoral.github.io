@@ -985,7 +985,7 @@ function applyLyrics(si,off,src){return placeLines(LETRAS[si].l.map(([s,e,,w])=>
 
 /* ================= sacar la letra del audio (IA Whisper dentro del propio móvil) ================= */
 const ASR={};
-async function asrPipe(q,onp){if(ASR[q])return ASR[q];let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')}catch(e){T=await import('./tjs/transformers.min.js')}T.env.allowLocalModels=false;const tb=new URL('./tjs/',location.href).href;T.env.backends.onnx.wasm.wasmPaths={mjs:tb+'ort-wasm-simd-threaded.mjs',wasm:tb+'ort-wasm-simd-threaded.wasm'};
+async function asrPipe(q,onp){if(ASR[q])return ASR[q];let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')}catch(e){T=await import('https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.min.js')}T.env.allowLocalModels=false;const tb=new URL('./tjs/',location.href).href;T.env.backends.onnx.wasm.wasmPaths={mjs:tb+'ort-wasm-simd-threaded.mjs',wasm:tb+'ort-wasm-simd-threaded.wasm'};
   const id='onnx-community/whisper-'+(q==='small'?'small':'base')+'_timestamped';const prog={};
   ASR[q]=await T.pipeline('automatic-speech-recognition',id,{dtype:'q8',device:'wasm',progress_callback:x=>{if(x.status==='progress'&&x.total){prog[x.file]=[x.loaded,x.total];let a=0,b=0;for(const k in prog){a+=prog[k][0];b+=prog[k][1]}onp('Descargando la IA (solo la primera vez): '+Math.round(a/b*100)+' %')}}});return ASR[q]}
 async function pcmAt(m,from,len,sr){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();

@@ -993,13 +993,36 @@ const ASR={};let ASRQ=null,ASR_RAW=false;
 async function asrPipe(q,onp){if(ASR[q])return ASR[q];let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js')}catch(e){T=await import('https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.min.js')}T.env.allowLocalModels=false;const tb=new URL('./tjs/',location.href).href;T.env.backends.onnx.wasm.wasmPaths={mjs:tb+'ort-wasm-simd-threaded.mjs',wasm:tb+'ort-wasm-simd-threaded.wasm'};
   const id='onnx-community/whisper-'+(q==='small'?'small':'base')+'_timestamped';const prog={};
   ASR[q]=await T.pipeline('automatic-speech-recognition',id,{dtype:'q8',device:'wasm',progress_callback:x=>{if(x.status==='progress'&&x.total){prog[x.file]=[x.loaded,x.total];let a=0,b=0;for(const k in prog){a+=prog[k][0];b+=prog[k][1]}onp('Descargando la IA (solo la primera vez): '+Math.round(a/b*100)+' %')}}});return ASR[q]}
-async function pcmAt(m,from,len,sr,voz){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
-  const buf=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
+/* 31/12 (amigo de Alberto en iPhone: «No he podido escuchar este vídeo»): si Safari no sabe decodificar el sonido del archivo
+   (o no le cabe en memoria), plan B: se reproduce el vídeo por dentro, sin que suene, y se graba su sonido. Si no tiene pista de audio, se dice claro. */
+function errStage(e,st){if(e&&typeof e==='object'){if(!e.stage)e.stage=st;return e}const x=new Error(String(e));x.stage=st;return x}
+let PREV=null;/* reproductor preparado al tocar «Empezar» (iOS solo deja reproducir con sonido tras un toque) */
+function prepVid(m){try{actx();if(!ctx||!m||!m.blob)return null;const v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(m.blob);
+  const src=ctx.createMediaElementSource(v);const g=ctx.createGain();g.gain.value=0;const sp=ctx.createScriptProcessor(4096,1,1);sp.channelCountMode='explicit';sp.channelCount=1;src.connect(sp);sp.connect(g);g.connect(ctx.destination);
+  const o={v,src,sp,g,m,parts:null};sp.onaudioprocess=e=>{if(o.parts&&!v.paused)o.parts.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
+  const pp=v.play();if(pp&&pp.then)pp.then(()=>{if(!o.parts)v.pause()},()=>{});return o}catch(e){console.warn('prepVid',e);return null}}
+function dropVid(o){if(!o)return;try{o.v.pause();o.src.disconnect();o.sp.disconnect();o.g.disconnect();URL.revokeObjectURL(o.v.src)}catch(e){}}
+async function bufViaVid(m,from,len,onp){const o=(PREV&&PREV.m===m)?PREV:prepVid(m);if(!o)throw errStage(new Error('sin reproductor'),'audio');const v=o.v;
+  try{if(!(v.readyState>=1))await new Promise((res,rej)=>{v.addEventListener('loadedmetadata',res,{once:true});v.addEventListener('error',()=>rej(errStage(new Error('no abre'),'audio')),{once:true});setTimeout(()=>rej(errStage(new Error('no abre'),'audio')),15000)});
+    if(v.audioTracks&&v.audioTracks.length===0)throw errStage(new Error('sin pista de audio'),'sinaudio');
+    from=Math.max(0,Math.min(from,v.duration-.5));len=Math.max(.5,Math.min(len,v.duration-from));
+    v.pause();v.currentTime=from;await new Promise(r=>{v.addEventListener('seeked',r,{once:true});setTimeout(r,3000)});
+    o.parts=[];try{await v.play()}catch(e){throw errStage(e,'gesto')}
+    await new Promise(res=>{const iv=setInterval(()=>{const f=Math.min(1,(v.currentTime-from)/len);onp&&onp('Escuchando el sonido del vídeo… '+Math.round(f*100)+' % (tarda lo que dura el vídeo)',f*.15);if(v.currentTime>=from+len-.05||v.ended){clearInterval(iv);res()}},250)});
+    v.pause();const P=o.parts;o.parts=null;let n=0;for(const a of P)n+=a.length;if(!n)throw errStage(new Error('sin muestras'),'audio');
+    const buf=ctx.createBuffer(1,n,ctx.sampleRate);const d=buf.getChannelData(0);let k=0,mx=0;for(const a of P){d.set(a,k);k+=a.length}for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>mx)mx=a}
+    if(mx<1e-4)throw errStage(new Error('silencio'),'sinaudio');return{buf,off:from}}
+  finally{dropVid(o);if(PREV===o)PREV=null}}
+async function decodeBuf(m){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
+  return await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}})}
+async function pcmAt(m,from,len,sr,voz,onp){let buf,off=0;
+  try{if(window.__forceVid)throw new Error('prueba plan B');buf=await decodeBuf(m)}catch(e){console.warn('decodeAudioData falló, plan B con el reproductor',e);onp&&onp('Leyendo el sonido de otra forma…',.02);const r=await bufViaVid(m,from,len,onp);buf=r.buf;off=r.off;from=0}
+  if(PREV){dropVid(PREV);PREV=null}
   from=Math.max(0,Math.min(from,buf.duration-.5));len=Math.max(.5,Math.min(len,buf.duration-from));const oc=new OfflineAudioContext(1,Math.ceil(len*sr),sr);const s=oc.createBufferSource();s.buffer=buf;let nd=s;
   if(voz){/* realza la voz: fuera graves (bombo, bajo) y agudos de platillos, que son lo que más despista a la IA */const hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=VOZ_HP;hp.Q.value=.7;const lp=oc.createBiquadFilter();lp.type='lowpass';lp.frequency.value=VOZ_LP;lp.Q.value=.7;nd.connect(hp);hp.connect(lp);nd=lp}
   nd.connect(oc.destination);s.start(0,from,len);const x=(await oc.startRendering()).getChannelData(0);
   if(voz){let mx=0;for(let i=0;i<x.length;i++){const a=Math.abs(x[i]);if(a>mx)mx=a}if(mx>.001){const g=Math.min(8,.9/mx);for(let i=0;i<x.length;i++)x[i]*=g}}
-  return{x,from}}
+  return{x,from:from+off}}
 let VOZ_HP=150,VOZ_LP=5000;
 const JUNK=/amara|suscr[ií]b|gracias por (ver|vuestra|su )|subt[ií]tulos?\s+(realizados|por|de la|en)|subtitulad|traducid|^\s*(www\.|http)|\.(com|org|net)\b|dimensi[oó]n desconocida/i;
 const JUNKP=[/subt[ií]tulos?(\s+realizados?)?(\s+por(\s+la)?(\s+comunidad(\s+de)?)?)?(\s+amara(\s*\.?\s*org)?)?/gi,/(muchas\s+)?gracias\s+por\s+(ver|vuestra|su|haber\s+visto)(\s+(el|este))?(\s+v[ií]deo|\s+atenci[oó]n)?/gi,/suscr[ií]be?te(\s+al\s+canal)?|no\s+olvid\w+\s+suscrib\w+|dale\s+(a\s+)?like/gi,/amara(\s*\.?\s*org)?|www\.\S+|\S+\.(com|org|net)\b/gi];
@@ -1027,13 +1050,18 @@ function asrChunks(x,sr,CH){const N=x.length,out=[];let p=0;
     if(N-e<sr*1.5)e=N;out.push([p,e]);p=e}return out}
 function rms(x){let v=0;for(let i=0;i<x.length;i++)v+=x[i]*x[i];return Math.sqrt(v/Math.max(1,x.length))}
 async function transcribe(cs,q,lang,onp,ctl){ctl=ctl||{};const it=cs.it,m=M[cs.src];onp('Preparando el audio…',0);const sr=16000;
-  const{x,from}=await pcmAt(m,it.in,it.out-it.in,sr,!ASR_RAW);const pipe=await asrPipe(q,onp);const W=[];const N=x.length;const ch=asrChunks(x,sr,20*sr);const t0=performance.now();
+  let x,from;try{({x,from}=await pcmAt(m,it.in,it.out-it.in,sr,!ASR_RAW,onp))}catch(e){throw errStage(e,'audio')}
+  let pipe;try{if(window.__forceSmallFail&&q==='small')throw new Error('prueba sin memoria');pipe=await asrPipe(q,onp)}catch(e){if(/fetch|network|import|Failed to load/i.test(String(e)))throw errStage(e,'red');if(q!=='small')throw errStage(e,'ia');console.warn('La Precisa no arranca aquí; sigo con la Rápida',e);onp('La Precisa no cabe en este móvil: sigo con la Rápida…',.05);q='base';ASRQ='base';try{pipe=await asrPipe('base',onp)}catch(e2){throw errStage(e2,/fetch|network|import/i.test(String(e2))?'red':'ia')}}
+  let fails=0,oks=0;const W=[];const N=x.length;const ch=asrChunks(x,sr,20*sr);const t0=performance.now();
   for(let ci=0;ci<ch.length;ci++){const[p,e]=ch[ci];if(ctl.stop)break;const done=p/N,el=(performance.now()-t0)/1000;
     onp('Escuchando la letra… '+Math.round(done*100)+' %'+(done>.08&&el>8?' · quedan unos '+fmtEta(el/done*(1-done)):''),done);await new Promise(r=>setTimeout(r,30));
     const seg=x.subarray(p,e);if(rms(seg)<.004)continue;
-    let r;try{r=await pipe(seg,{language:lang||null,task:'transcribe',return_timestamps:'word',max_new_tokens:Math.ceil((e-p)/sr*7)+24})}catch(er){console.error(er);continue}
+    const opt={language:lang||null,task:'transcribe',return_timestamps:'word',max_new_tokens:Math.ceil((e-p)/sr*7)+24};
+    let r;try{r=await pipe(seg,opt);oks++}catch(er){console.error(er);fails++;
+      if(q==='small'&&!oks){onp('La Precisa no cabe en este móvil: sigo con la Rápida…');q='base';ASRQ='base';try{pipe=await asrPipe('base',onp);r=await pipe(seg,opt);oks++}catch(e3){console.error(e3);continue}}else continue}
     const cw=[];for(const c of r.chunks||[])if(c.timestamp&&c.timestamp[0]!=null&&c.timestamp[0]<(e-p)/sr-.05)cw.push({text:c.text,s:from+p/sr+c.timestamp[0],e:from+p/sr+(c.timestamp[1]??c.timestamp[0]+.3)});
     W.push(...cleanWords(cw))}
+  if(!oks&&fails)throw errStage(new Error('la IA falló en todos los trozos'),'ia');
   onp('Ordenando las frases…',1);return wordsToLines(W)}
 function fmtEta(s){s=Math.max(5,Math.round(s/5)*5);return s>=90?Math.round(s/60)+' min':s+' s'}
 const asrSize=q=>q==='small'?'250 MB':'80 MB';
@@ -1044,10 +1072,16 @@ function voiceSubs(){const cs=capSource();if(!cs){toast('Añade primero el víde
     <div class="sub">Idioma</div><div class="chips"><button class="ch${lang==='spanish'?' on':''}" data-l="spanish">Español</button><button class="ch${lang==='english'?' on':''}" data-l="english">Inglés</button><button class="ch${!lang?' on':''}" data-l="">Detectar</button></div>
     <button class="wide pr" id="vgo">Empezar</button><button class="wide" id="vc">Cancelar</button>`,r=>{
     r.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{q=b.dataset.q;ASRQ=q;show()});r.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lang=b.dataset.l;show()});r.querySelector('#vc').onclick=closeDlg;
-    r.querySelector('#vgo').onclick=async()=>{const ctl={stop:false};dlg('<b>Sacando la letra…</b><div style="height:8px;border-radius:4px;background:var(--p2);overflow:hidden;margin:10px 0"><div id="vbar" style="height:100%;width:3%;background:var(--ac,#ffd400);transition:width .3s"></div></div><p class="note" id="vp">Empezando…</p><p class="note" id="vq">Puede tardar unos minutos. Mientras la IA trabaja, no cierres la app.</p><button class="wide" id="vst">Parar y quedarme con lo que lleve</button>',rr=>{rr.querySelector('#vst').onclick=()=>{ctl.stop=true;rr.querySelector('#vst').textContent='Parando…'}});
+    r.querySelector('#vgo').onclick=async()=>{const ctl={stop:false};if(PREV)dropVid(PREV);PREV=prepVid(M[cs.src]);dlg('<b>Sacando la letra…</b><div style="height:8px;border-radius:4px;background:var(--p2);overflow:hidden;margin:10px 0"><div id="vbar" style="height:100%;width:3%;background:var(--ac,#ffd400);transition:width .3s"></div></div><p class="note" id="vp">Empezando…</p><p class="note" id="vq">Puede tardar unos minutos. Mientras la IA trabaja, no cierres la app.</p><button class="wide" id="vst">Parar y quedarme con lo que lleve</button>',rr=>{rr.querySelector('#vst').onclick=()=>{ctl.stop=true;rr.querySelector('#vst').textContent='Parando…'}});
       const w0=performance.now();const iv=setInterval(()=>{const e=$('#vq');if(e)e.textContent='Llevo '+Math.round((performance.now()-w0)/1000)+' s trabajando. No se ha colgado: la IA piensa trozo a trozo.'},1000);
       const onp=(s,f)=>{const e=$('#vp');if(e)e.textContent=s;const b=$('#vbar');if(b&&f!=null)b.style.width=Math.max(3,Math.round(f*100))+'%'};
-      let L;try{L=await transcribe(cs,q,lang,onp,ctl)}catch(e){clearInterval(iv);closeDlg();console.error(e);toast(/fetch|network|load|import/i.test(String(e))?'Necesito internet la primera vez para descargar la IA':'No he podido escuchar este vídeo (¿tiene sonido?)');return}
+      let L;try{L=await transcribe(cs,q,lang,onp,ctl)}catch(e){clearInterval(iv);closeDlg();console.error(e);if(PREV){dropVid(PREV);PREV=null}const st=e&&e.stage;
+        const MSG={sinaudio:['Este vídeo no tiene sonido','No le encuentro audio al archivo: si lo grabaste con la pantalla o lo bajaste de una red, puede venir mudo. Prueba con el vídeo original.'],
+          red:['Necesito internet la primera vez','La primera vez descargo la IA (luego ya funciona sin internet). Conéctate a wifi y dale otra vez.'],
+          gesto:['Toca otra vez «Empezar»','El móvil no me dejó escuchar el vídeo sin un toque tuyo. Dale otra vez a Empezar.'],
+          ia:['La IA no ha podido arrancar en este móvil','Le falta memoria. Cierra otras apps y prueba con «Rápida».'],
+          audio:['No he podido leer el sonido de este vídeo','Este formato no lo entiende el móvil. Guárdalo otra vez desde Fotos (o mándalo a Doraemon) y prueba de nuevo.']}[st]||['Algo ha fallado al sacar la letra','Dale otra vez. Si se repite, manda una captura a Doraemon. ('+String(e&&e.message||e).slice(0,80)+')'];
+        dlg(`<b>${MSG[0]}</b><p class="note">${MSG[1]}</p><button class="wide pr" id="vok">Vale</button>`,r3=>{r3.querySelector('#vok').onclick=closeDlg});return}
       clearInterval(iv);const n=L.length?placeLines(L,cs.src,'voz'):0;closeDlg();closeSheet();if(n){toast(n+' frases puestas');dlg(`<b>${n} frases puestas</b><p class="note">La IA se equivoca con las palabras cuando hay música. Corrígelas ahora como si fuera una nota del móvil: los tiempos se mantienen.</p><button class="wide pr" id="vn">📝 Corregir la letra ahora</button><button class="wide" id="vl">Más tarde</button>`,r2=>{r2.querySelector('#vn').onclick=()=>{closeDlg();noteEdit()};r2.querySelector('#vl').onclick=closeDlg})}else toast('No he oído ninguna frase')}});show()}
 async function autoSubs(){const cs=capSource();if(!cs){toast('Añade primero el vídeo o la canción');return}
   if(!await letras()){pinDlg(autoSubs);return}
@@ -1353,7 +1387,7 @@ const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
-if(location.hash==='#test')window.__ed={CUA,get ASR_RAW(){return ASR_RAW},set ASR_RAW(v){ASR_RAW=v},noteEdit,lnPlan,lnApply,lnLines,lnClose,cleanWords,alignSheet,alignRun,alApply,pcmMono,faceAt,faceOnCanvas,silenceCut,SIL,toggleRec,cv,transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
+if(location.hash==='#test')window.__ed={CUA,get ASR_RAW(){return ASR_RAW},set ASR_RAW(v){ASR_RAW=v},pcmAt,prepVid,get ASRQ(){return ASRQ},noteEdit,lnPlan,lnApply,lnLines,lnClose,cleanWords,alignSheet,alignRun,alApply,pcmMono,faceAt,faceOnCanvas,silenceCut,SIL,toggleRec,cv,transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
 /* ================= arrancar ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 

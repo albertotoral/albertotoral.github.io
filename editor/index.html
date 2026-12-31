@@ -1013,8 +1013,34 @@ async function bufViaVid(m,from,len,onp){const o=(PREV&&PREV.m===m)?PREV:prepVid
     const buf=ctx.createBuffer(1,n,ctx.sampleRate);const d=buf.getChannelData(0);let k=0,mx=0;for(const a of P){d.set(a,k);k+=a.length}for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>mx)mx=a}
     if(mx<1e-4)throw errStage(new Error('silencio'),'sinaudio');return{buf,off:from}}
   finally{dropVid(o);if(PREV===o)PREV=null}}
+/* 31/12 (vídeo real del amigo: .mov de programa de edición con el sonido en PCM sin comprimir): Safari del iPhone no decodifica PCM dentro
+   de un MOV. Lector propio: busca la pista de sonido (sowt/twos/lpcm/in24/in32/fl32), lee los trozos con stsc/stco y monta el sonido sin ayuda del navegador. */
+function movPCM(ab){const dv=new DataView(ab),N=ab.byteLength,u8=new Uint8Array(ab);
+  const typ=o=>String.fromCharCode(u8[o+4],u8[o+5],u8[o+6],u8[o+7]);
+  function kids(a,b){const out=[];let o=a;while(o+8<=b){let sz=dv.getUint32(o),h=8;if(sz===1){sz=Number(dv.getBigUint64(o+8));h=16}else if(sz===0)sz=b-o;if(sz<h||o+sz>b)break;out.push({t:typ(o),o,s:o+h,e:o+sz});o+=sz}return out}
+  const find=(L,t)=>L.find(x=>x.t===t);
+  const moov=find(kids(0,N),'moov');if(!moov)throw new Error('sin moov');
+  for(const tk of kids(moov.s,moov.e).filter(x=>x.t==='trak')){const mdia=find(kids(tk.s,tk.e),'mdia');if(!mdia)continue;const md=kids(mdia.s,mdia.e);const hd=find(md,'hdlr');
+    if(!hd||typ(hd.s+4)!=='soun')continue;const minf=find(md,'minf'),stbl=minf&&find(kids(minf.s,minf.e),'stbl');if(!stbl)continue;const st=kids(stbl.s,stbl.e);
+    const sd=find(st,'stsd');const en=sd.s+8;const fmt=typ(en);const ver=dv.getUint16(en+16);let ch=dv.getUint16(en+24),bits=dv.getUint16(en+26),sr=dv.getUint32(en+32)/65536,bpf=0,flt=false,be=false;
+    if(ver===2){sr=dv.getFloat64(en+40);ch=dv.getUint32(en+48);bits=dv.getUint32(en+56);const fl=dv.getUint32(en+60);flt=!!(fl&1);be=!!(fl&2);bpf=dv.getUint32(en+64)}
+    else{if(fmt==='twos'||fmt==='in24'||fmt==='in32')be=true;if(fmt==='fl32')flt=true,bits=32;if(fmt==='in24')bits=24;if(fmt==='in32')bits=32;if(ver===1)bpf=dv.getUint32(en+44)}
+    if(!/^(sowt|twos|lpcm|in24|in32|fl32|raw )$/.test(fmt))throw new Error('sonido comprimido '+fmt);if(!bpf)bpf=ch*bits/8;
+    if(fmt==='lpcm'&&ver!==2){/* lpcm con descripción v0/v1: little-endian por defecto */}
+    const stsc=find(st,'stsc'),co=find(st,'stco')||find(st,'co64'),sz=find(st,'stsz');const big=co.t==='co64';
+    const nco=dv.getUint32(co.s+4),offs=[];for(let i=0;i<nco;i++)offs.push(big?Number(dv.getBigUint64(co.s+8+i*8)):dv.getUint32(co.s+8+i*4));
+    const nsc=dv.getUint32(stsc.s+4),sc=[];for(let i=0;i<nsc;i++)sc.push([dv.getUint32(stsc.s+8+i*12),dv.getUint32(stsc.s+12+i*12)]);
+    const ssz=sz?dv.getUint32(sz.s+4):0;const per=(ssz>1&&ssz%bpf===0)?ssz/bpf:1;/* stsz>1 = paquetes de varios fotogramas */
+    let tot=0;const spc=[];for(let c=0;c<nco;c++){let k=0;while(k+1<sc.length&&sc[k+1][0]<=c+1)k++;const f=sc[k][1]*per;spc.push(f);tot+=f}
+    const bs=bits/8,out=[];for(let c=0;c<ch;c++)out.push(new Float32Array(tot));let w=0;
+    for(let c=0;c<nco;c++){let o=offs[c];for(let f=0;f<spc[c]&&o+bpf<=N;f++,w++){for(let k=0;k<ch;k++){const q=o+k*bs;let v;
+          if(flt)v=bits===64?dv.getFloat64(q,!be):dv.getFloat32(q,!be);else if(bits===16)v=dv.getInt16(q,!be)/32768;else if(bits===24){const b0=u8[q],b1=u8[q+1],b2=u8[q+2];let x=be?(b0<<16|b1<<8|b2):(b2<<16|b1<<8|b0);if(x&0x800000)x-=0x1000000;v=x/8388608}else if(bits===32)v=dv.getInt32(q,!be)/2147483648;else v=(u8[q]-128)/128;
+          out[k][w]=v}o+=bpf}}
+    actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();const buf=ac.createBuffer(ch,Math.max(1,w),sr);for(let k=0;k<ch;k++)buf.copyToChannel(out[k].subarray(0,w),k);return buf}
+  throw new Error('sin pista de sonido')}
 async function decodeBuf(m){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
-  return await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}})}
+  try{if(window.__forcePCM)throw new Error('prueba lector PCM');return await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab.slice(0),res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}})}
+  catch(e){console.warn('decodeAudioData no pudo; pruebo el lector PCM propio',e);return movPCM(ab)}}
 async function pcmAt(m,from,len,sr,voz,onp){let buf,off=0;
   try{if(window.__forceVid)throw new Error('prueba plan B');buf=await decodeBuf(m)}catch(e){console.warn('decodeAudioData falló, plan B con el reproductor',e);onp&&onp('Leyendo el sonido de otra forma…',.02);const r=await bufViaVid(m,from,len,onp);buf=r.buf;off=r.off;from=0}
   if(PREV){dropVid(PREV);PREV=null}
@@ -1387,7 +1413,7 @@ const hush=()=>{if(exporting)return;if(playing)pause();for(const e of els())if(e
 document.fonts&&document.fonts.ready.then(()=>dirty=true);
 
 
-if(location.hash==='#test')window.__ed={CUA,get ASR_RAW(){return ASR_RAW},set ASR_RAW(v){ASR_RAW=v},pcmAt,prepVid,get ASRQ(){return ASRQ},noteEdit,lnPlan,lnApply,lnLines,lnClose,cleanWords,alignSheet,alignRun,alApply,pcmMono,faceAt,faceOnCanvas,silenceCut,SIL,toggleRec,cv,transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
+if(location.hash==='#test')window.__ed={CUA,get ASR_RAW(){return ASR_RAW},set ASR_RAW(v){ASR_RAW=v},pcmAt,prepVid,movPCM,get ASRQ(){return ASRQ},noteEdit,lnPlan,lnApply,lnLines,lnClose,cleanWords,alignSheet,alignRun,alApply,pcmMono,faceAt,faceOnCanvas,silenceCut,SIL,toggleRec,cv,transcribe,voiceSubs,placeLines,wordsToLines,recognize,applyLyrics,letras,capEdit,autoSubs,capSource,FP,get LETRAS(){return LETRAS},get S(){return S},set S(v){S=v},get t(){return t},set t(v){t=v;setScroll();sync();dirty=true;showTime()},get sel(){return sel},set sel(v){sel=v;ui()},get playing(){return playing},get W(){return W},get H(){return H},get exporting(){return exporting},M,EL,act,split,play,pause,total,commit,addFiles,draw:()=>{draw()},lay,cdur,setTr,getTr,kfToggle,parseCaps,detectBeats,synth,ui,renderTL,localT,clipAt,startExport,get pps(){return pps},set pps(v){pps=v;renderTL()},get hist(){return hist},get hi(){return hi},onStopP:()=>chunks,els,newProject:()=>newProject(),openProject:id=>openProject(id),showHome:()=>showHome(),get PROJ(){return PROJ},get PID(){return PID}};
 /* ================= arrancar ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 

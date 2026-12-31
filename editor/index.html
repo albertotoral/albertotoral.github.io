@@ -1278,8 +1278,8 @@ CUA.align=function(xq,xr){/* xq: audio del vídeo, xr: la canción entera; los d
   return CUA.finish(CUA.feat(xq),CUA.feat(xr),xq,xr)};
 /*CUA-END*/
 /* decodifica cualquier audio/vídeo y lo deja a 8000 Hz mono (con filtro para que no se mezclen agudos) */
-async function pcmMono(m,from,len,sr){const ab=await m.blob.arrayBuffer();actx();const ac=ctx||new(window.AudioContext||window.webkitAudioContext)();
-  const buf=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
+async function pcmMono(m,from,len,sr){/* 31/12: mismo camino robusto que la letra (lector PCM propio y, si no, escuchar el vídeo reproduciéndolo) */
+  let buf;try{if(window.__forceVid)throw new Error('prueba plan B');buf=await decodeBuf(m)}catch(e){console.warn('Cuadrar: plan B con el reproductor',e);const r=await bufViaVid(m,from||0,len||1e5,null);buf=r.buf;from=0}
   from=Math.max(0,Math.min(from||0,buf.duration-.5));len=Math.max(.5,Math.min(len||1e5,buf.duration-from));
   const oc=new OfflineAudioContext(1,Math.ceil(len*sr),sr);const s=oc.createBufferSource();s.buffer=buf;const lp=oc.createBiquadFilter();lp.type='lowpass';lp.frequency.value=sr*.42;lp.Q.value=.7;s.connect(lp);lp.connect(oc.destination);s.start(0,from,len);
   return{x:(await oc.startRendering()).getChannelData(0),dur:buf.duration}}
